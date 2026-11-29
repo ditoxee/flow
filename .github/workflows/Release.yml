@@ -1,0 +1,91 @@
+name: Release Glow
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: glow-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  Build:
+    name: Package ${{ matrix.asset }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            target: aarch64-apple-darwin
+            binary: Glow
+            asset: Glow-macOS-arm64.dmg
+          - runner: macos-15-intel
+            target: x86_64-apple-darwin
+            binary: Glow
+            asset: Glow-macOS-x64.dmg
+          - runner: windows-2025
+            target: x86_64-pc-windows-msvc
+            binary: Glow.exe
+            asset: Glow-Windows-x64.exe
+    defaults:
+      run:
+        shell: bash
+        working-directory: MacOS/Glow
+    env:
+      TARGET: ${{ matrix.target }}
+      BINARY: ${{ matrix.binary }}
+      RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+      RUSTUP_TOOLCHAIN: '1.99.0'
+      MACOSX_DEPLOYMENT_TARGET: '12.0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build Glow
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target "$TARGET"
+          cargo build --release --locked --target "$TARGET"
+      - name: Package and verify
+        run: |
+          Python=python3
+          if [[ "$RUNNER_OS" == Windows ]]; then Python=python; fi
+          "$Python" Scripts/PackageRelease.py "$TARGET" "target/$TARGET/release/$BINARY" ../../Release --tag "$RELEASE_TAG"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.asset }}
+          path: Release/${{ matrix.asset }}
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+
+  Publish:
+    name: Publish GitHub release
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: Build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: Glow-*
+          path: Release
+          merge-multiple: true
+      - name: Publish verified installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Assets=(Release/Glow-macOS-arm64.dmg Release/Glow-macOS-x64.dmg Release/Glow-Windows-x64.exe)
+          for Asset in "${Assets[@]}"; do
+            test -s "$Asset"
+          done
+          gh release create "$GITHUB_REF_NAME" "${Assets[@]}" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "Glow $GITHUB_REF_NAME"
