@@ -78,7 +78,7 @@ def make_macos_image(target: str, binary: Path, output: Path, version: str) -> N
 
         architecture = "arm64" if target.startswith("aarch64") else "x86_64"
         for packaged_binary in (executable, *helpers):
-            subprocess.run(["lipo", "-verify_arch", architecture, packaged_binary], check=True)
+            subprocess.run(["lipo", packaged_binary, "-verify_arch", architecture], check=True)
         for code_path in (*helpers, app_directory):
             subprocess.run(["codesign", "--force", "--sign", "-", "--timestamp=none", code_path], check=True)
         (volume_directory / "Applications").symlink_to("/Applications", target_is_directory=True)
