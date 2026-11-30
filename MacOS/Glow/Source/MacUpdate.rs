@@ -55,7 +55,9 @@ impl Drop for SWorkspace {
 pub(super) fn stage(image: &Path, version: &str) -> Result<SDownloadedUpdate> {
     let current = current_bundle()?;
     let (destination, workspace) = destination_workspace(&current)?;
-    validate_destination(&destination, version)?;
+    if validate_destination(&destination, version)? {
+        verify_swap_support(workspace.path())?;
+    }
     let staged = workspace.path().join(BUNDLE_NAME);
     copy_from_image(image, &staged)?;
     validate_staged(&staged, version)?;
@@ -117,7 +119,12 @@ fn run_installation(arguments: Vec<std::ffi::OsString>) -> Result<()> {
     Ok(())
 }
 
-fn reopen_previous(workspace: &SWorkspace, current: &Path, destination: &Path, version: &str) -> Result<()> {
+fn reopen_previous(
+    workspace: &SWorkspace,
+    current: &Path,
+    destination: &Path,
+    version: &str,
+) -> Result<()> {
     if workspace.s_HasBackup {
         return open_app(&workspace.s_Path.join(BUNDLE_NAME));
     }
@@ -210,7 +217,13 @@ fn copy_from_image(image: &Path, staged: &Path) -> Result<()> {
     let mount = mount_directory.path();
     checked(
         Command::new("/usr/bin/hdiutil")
-            .args(["attach", "-readonly", "-nobrowse", "-noautoopen", "-mountpoint"])
+            .args([
+                "attach",
+                "-readonly",
+                "-nobrowse",
+                "-noautoopen",
+                "-mountpoint",
+            ])
             .arg(mount)
             .arg(image),
         "Не удалось подключить образ Glow",
@@ -305,12 +318,31 @@ fn acquire_install_lock() -> Result<File> {
     Ok(lock)
 }
 
+fn verify_swap_support(workspace: &Path) -> Result<()> {
+    // FB24419773: некоторые файловые системы отвечают успехом, хотя затирают вторую папку.
+    let probe = tempfile::tempdir_in(workspace)?;
+    let previous = probe.path().join("Previous");
+    let next = probe.path().join("Next");
+    fs::create_dir(&previous)?;
+    fs::create_dir(&next)?;
+    fs::write(previous.join("Old"), b"")?;
+    fs::write(next.join("New"), b"")?;
+    rename(&next, &previous, RENAME_SWAP)
+        .context("Файловая система не поддерживает безопасную замену приложения")?;
+    ensure!(
+        next.join("Old").is_file() && previous.join("New").is_file(),
+        "Файловая система не поддерживает безопасную замену приложения"
+    );
+    Ok(())
+}
+
 fn replace_and_reopen(workspace: &mut SWorkspace, destination: &Path, version: &str) -> Result<()> {
     let _lock = acquire_install_lock()?;
     let staged = workspace.s_Path.join(BUNDLE_NAME);
     validate_staged(&staged, version)?;
     let has_previous = validate_destination(destination, version)?;
     let mode = if has_previous {
+        verify_swap_support(&workspace.s_Path)?;
         RENAME_SWAP
     } else {
         RENAME_EXCL
