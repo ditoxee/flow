@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="yandex_config_import">Импортировать настройки Яндекс Музыки</string>
+    <string name="yandex_config_ready">Настройки Яндекс Музыки сохранены</string>
+    <string name="yandex_config_error">Не удалось импортировать настройки Яндекс Музыки</string>
+    <string name="yandex_account_connect">Подключить Яндекс Музыку</string>
+    <string name="artist_section">Исполнители</string>
+    <string name="artist_popular">Популярные треки</string>
+    <string name="artist_recent">Последние треки</string>
+    <string name="artist_catalog">Все треки</string>
+    <string name="artist_empty">Сервис не вернул треки</string>
+    <string name="artist_open">Открыть исполнителя</string>
+    <string name="update_title">Обновления</string>
+    <string name="update_check">Проверить обновления</string>
+    <string name="update_checking">Ищем обновления…</string>
+    <string name="update_current">Установлена последняя версия Glow</string>
+    <string name="update_failed">Не удалось проверить обновления</string>
+    <string name="update_available">Доступен Glow %1$s</string>
+    <string name="update_download">Скачать обновление</string>
+</resources>

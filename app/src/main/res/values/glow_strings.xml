@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="yandex_config_import">Import Yandex Music settings</string>
+    <string name="yandex_config_ready">Yandex Music settings saved</string>
+    <string name="yandex_config_error">Could not import the Yandex Music settings file</string>
+    <string name="yandex_account_connect">Connect Yandex Music</string>
+    <string name="artist_section">Artists</string>
+    <string name="artist_popular">Popular tracks</string>
+    <string name="artist_recent">Recent tracks</string>
+    <string name="artist_catalog">All tracks</string>
+    <string name="artist_empty">The service did not return any tracks</string>
+    <string name="artist_open">Open artist</string>
+    <string name="update_title">Updates</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_current">Glow is up to date</string>
+    <string name="update_failed">Could not check for updates</string>
+    <string name="update_available">Glow %1$s is available</string>
+    <string name="update_download">Download update</string>
+</resources>

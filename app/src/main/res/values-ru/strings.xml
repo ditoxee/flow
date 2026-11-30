@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tab_home">Главная</string>
+    <string name="tab_search">Поиск</string>
+    <string name="tab_library">Медиатека</string>
+    <string name="tab_hotlist">Чарт</string>
+
+    <string name="now_playing">Сейчас играет</string>
+    <string name="nothing_playing">Ничего не играет</string>
+    <string name="action_play">Слушать</string>
+    <string name="action_shuffle">Вперемешку</string>
+    <string name="action_retry">Повторить</string>
+
+    <string name="album_label">Альбом</string>
+    <plurals name="album_song_count">
+        <item quantity="one">%d трек</item>
+        <item quantity="few">%d трека</item>
+        <item quantity="many">%d треков</item>
+        <item quantity="other">%d трека</item>
+    </plurals>
+
+    <string name="login_title">Вход в Яндекс Музыку</string>
+    <string name="login_token_toggle">Войти токеном</string>
+    <string name="login_device_button">Войти через Яндекс</string>
+    <string name="login_device_not_configured">Для входа по коду сначала импортируйте параметры Яндекс Музыки в настройках Glow.</string>
+    <string name="login_device_instructions">Откройте %1$s и введите код:</string>
+    <string name="login_device_open">Открыть страницу</string>
+    <string name="login_device_waiting">Ждём подтверждения…</string>
+    <string name="login_device_cancel">Отмена</string>
+    <string name="login_hint">OAuth-токен или ссылка с access_token</string>
+    <string name="login_button">Войти</string>
+    <string name="login_error_invalid_token">Это не похоже на токен или ссылку с access_token.</string>
+    <string name="login_error_failed">Не удалось войти: %1$s</string>
+
+    <string name="search_hint">Треки</string>
+    <string name="search_prompt">Введите запрос, чтобы найти треки</string>
+    <string name="search_nothing_found">Ничего не найдено</string>
+
+    <string name="library_liked">Мне нравится</string>
+    <string name="library_empty">Пока нет понравившихся треков</string>
+
+    <string name="home_title">Главная</string>
+    <string name="hotlist_title">Чарт</string>
+    <string name="hotlist_placeholder">Чарты появятся в следующей версии.</string>
+
+    <string name="settings_title">Настройки</string>
+    <string name="settings_liberty_title">Оригинальные версии треков</string>
+    <string name="settings_liberty_summary">Воспроизводит оригинальную запись из каталога F_ckCensor. Если открыть её не удаётся, играет версия Яндекс Музыки.</string>
+    <string name="settings_accent_title">Акцент из обложки</string>
+    <string name="settings_accent_summary">Красить кнопку воспроизведения, волну и вкладки в цвет обложки.</string>
+    <string name="settings_logout">Выйти из аккаунта</string>
+
+    <string name="error_loading">Не удалось загрузить: %1$s</string>
+    <string name="error_unknown">неизвестная ошибка</string>
+
+    <string name="cd_collapse">Свернуть</string>
+    <string name="cd_queue">Очередь</string>
+    <string name="cd_like">Нравится</string>
+    <string name="cd_more">Ещё</string>
+    <string name="cd_open_album">Открыть альбом</string>
+    <string name="cd_shuffle">Перемешать</string>
+    <string name="cd_previous">Предыдущий</string>
+    <string name="cd_play">Играть</string>
+    <string name="cd_pause">Пауза</string>
+    <string name="cd_next">Следующий</string>
+    <string name="cd_repeat">Повтор</string>
+    <string name="cd_back">Назад</string>
+    <string name="cd_search">Поиск</string>
+    <string name="cd_add_to_playlist">Добавить в плейлист</string>
+    <string name="cd_download">Скачать</string>
+    <string name="cd_settings">Настройки</string>
+    <string name="cd_liberty_badge">Доступна оригинальная версия без цензуры</string>
+    <string name="cd_liberty_playing">Воспроизводится оригинальная версия без цензуры</string>
+    <string name="library_import_result">Добавлено: %1$d, пропущено: %2$d</string>
+    <string name="cd_track_wave">Моя волна по этому треку</string>
+    <string name="cd_liberty_failed">Оригинал недоступен, используется поток сервиса</string>
+    <string name="cd_cover">Обложка</string>
+    <string name="wave_title">Моя волна</string>
+    <string name="wave_subtitle">Бесконечный поток, подобранный для вас</string>
+    <string name="wave_loading">Настраиваем…</string>
+    <string name="wave_error">Не удалось запустить волну: %1$s</string>
+    <string name="action_pause">Пауза</string>
+    <string name="home_recommendations">Из ваших лайков</string>
+    <string name="home_recommendations_empty">Отметьте несколько треков, и здесь появятся альбомы</string>
+    <plurals name="library_track_count">
+        <item quantity="one">%d трек</item>
+        <item quantity="few">%d трека</item>
+        <item quantity="many">%d треков</item>
+        <item quantity="other">%d трека</item>
+    </plurals>
+    <string name="like_failed">Не удалось поставить лайк: %1$s</string>
+    <string name="unlike_failed">Не удалось снять лайк: %1$s</string>
+    <string name="settings_theme_title">Тема</string>
+    <string name="theme_system">Системная</string>
+    <string name="theme_light">Светлая</string>
+    <string name="theme_dark">Тёмная</string>
+    <string name="cd_unlike">Убрать лайк</string>
+    <string name="search_section_yandex">Яндекс Музыка</string>
+    <string name="search_section_youtube">YouTube Music</string>
+    <string name="library_downloaded">Скачано</string>
+    <string name="download_failed">Не удалось скачать трек: %1$s</string>
+    <string name="cd_remove_download">Удалить загрузку</string>
+    <string name="cd_cancel_download">Отменить загрузку</string>
+    <string name="menu_play_next">Играть следующим</string>
+    <string name="menu_add_to_queue">Добавить в очередь</string>
+    <string name="menu_download">Скачать для офлайна</string>
+    <string name="menu_like">Мне нравится</string>
+    <string name="menu_unlike">Убрать из «Мне нравится»</string>
+    <string name="menu_open_album">Перейти к альбому</string>
+    <string name="toast_play_next">Следующим: %1$s</string>
+    <string name="toast_enqueued">В очереди: %1$s</string>
+    <string name="cd_downloaded">Скачан</string>
+    <string name="library_search_hint">Поиск в медиатеке</string>
+    <string name="library_nothing_found">В медиатеке ничего не нашлось</string>
+    <string name="search_show_more">Показать ещё</string>
+    <string name="search_more_results">Все результаты</string>
+    <string name="action_download_all">Скачать альбом</string>
+    <string name="cd_clear_search">Очистить</string>
+    <string name="action_resume">Продолжить</string>
+    <string name="cd_lyrics">Текст песни</string>
+    <string name="lyrics_missing">Для этой песни текста нет</string>
+    <string name="lyrics_not_synced">Текст не синхронизирован с музыкой</string>
+    <string name="undo_unlike_text">Удалено из «Мне нравится»</string>
+    <string name="undo_unlike_action">Вернуть</string>
+    <string name="cd_available_offline">Доступен офлайн</string>
+    <string name="library_playlists">Плейлисты</string>
+    <string name="library_local_playlists">На этом устройстве</string>
+    <string name="library_yandex_playlists">Плейлисты Яндекс Музыки</string>
+    <string name="library_connect_yandex">Подключить Яндекс Музыку</string>
+    <string name="library_recent">Недавние</string>
+    <string name="library_clear_history">Очистить историю прослушиваний</string>
+    <string name="library_empty_history">Прослушанные треки появятся здесь</string>
+    <string name="library_empty_playlists">Нет плейлистов</string>
+    <string name="library_empty_playlist">В этом плейлисте пока нет треков</string>
+    <string name="library_playlist_unavailable">Плейлист недоступен</string>
+    <string name="library_create_playlist">Новый плейлист</string>
+    <string name="library_playlist_name">Название плейлиста</string>
+    <string name="library_create">Создать</string>
+    <string name="library_cancel">Отмена</string>
+    <string name="library_confirm">Подтвердить</string>
+    <string name="library_save_copy">Сохранить копию</string>
+    <string name="library_save_failed">Не удалось сохранить медиатеку</string>
+    <string name="library_add_to_playlist">В плейлист</string>
+    <string name="library_track_added">Трек добавлен в плейлист</string>
+    <string name="library_remove_from_playlist">Убрать из плейлиста</string>
+    <string name="library_delete_playlist">Удалить плейлист</string>
+    <string name="library_import_audio">Импорт аудио</string>
+    <string name="library_local_audio">Импортированное аудио</string>
+    <string name="cd_player_volume">Громкость воспроизведения</string>
+</resources>

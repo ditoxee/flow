@@ -1,0 +1,284 @@
+package dev.yclient.app.ui.nowplaying
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.util.lerp
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.yclient.app.R
+import dev.yclient.app.app.LocalAppGraph
+import dev.yclient.app.playback.engine.NowPlayingTrack
+import dev.yclient.app.playback.engine.PlaybackController
+import dev.yclient.app.playback.engine.PlayerUiState
+import dev.yclient.app.playback.engine.RepeatSetting
+import dev.yclient.app.ui.common.HintText
+import dev.yclient.app.ui.components.ELibertyBadge
+import dev.yclient.app.ui.components.LibertyBadge
+import dev.yclient.app.ui.components.LikeButton
+import dev.yclient.app.ui.components.PlainIconButton
+import dev.yclient.app.ui.components.rememberLibertyBadge
+import dev.yclient.app.ui.theme.LocalAccentColor
+import dev.yclient.app.ui.theme.YColors
+import dev.yclient.app.ui.theme.YDimens
+import dev.yclient.app.ui.theme.YShape
+import dev.yclient.app.ui.theme.YType
+import dev.yclient.app.util.TimeFormat
+
+/** Масштаб названия в мини-плеере относительно полного экрана: 15 sp против 23 sp. */
+private const val MINI_TITLE_SCALE = 15f / 23f
+
+/** Волна по треку доступна только для идентификаторов Яндекс Музыки. */
+private val YandexTrackId = Regex("^[0-9]+(?::[0-9]+)?$")
+
+/**
+ * Экран «Сейчас играет» по макету (ТЗ, раздел 3.2) внутри контейнера плеера.
+ * Обложку рисует [SheetCover] поверх, здесь под неё только место по [layout].
+ *
+ * @param progress шкала контейнера (0 — мини-плеер, 1 — полный экран), читается только в graphicsLayer.
+ * @param actions доступные переходы полноэкранного плеера.
+ */
+@Composable
+fun NowPlayingScreen(
+    layout: SheetLayout,
+    progress: () -> Float,
+    actions: SPlayerActions,
+    modifier: Modifier = Modifier,
+) {
+    val graph = LocalAppGraph.current
+    // Позиция обнулена: она меняется дважды в секунду, а нужна только блоку перемотки (он читает её сам).
+    val player by remember(graph) { graph.playbackController.state.map { it.copy(positionMs = 0L) }.distinctUntilChanged() }
+        .collectAsStateWithLifecycle(graph.playbackController.state.value.copy(positionMs = 0L))
+    val likes by graph.trackLikes.state.collectAsStateWithLifecycle()
+    val track = player.current
+    Column(modifier = modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        NowPlayingTopBar(actions, track?.id?.let { trackWaveAction(it) })
+        if (track == null) {
+            HintText(stringResource(R.string.nothing_playing))
+            return@Column
+        }
+        Spacer(Modifier.height(YDimens.Grid * 2))
+        Spacer(Modifier.size(layout.coverSize))
+        Spacer(Modifier.height(YDimens.Grid * 2))
+        TitleRow(
+            info = TitleInfo(track, libertyBadge = rememberLibertyBadge(track.id), isLiked = track.id in likes.ids),
+            actions = TitleActions(
+                onLike = { graph.trackLikes.toggle(track.id, track.title) },
+                onOpenAlbum = { actions.onOpenAlbum(track.albumId) },
+                onOpenArtist = actions.onOpenArtist?.let { open -> { open(track) } },
+            ),
+            modifier = Modifier.titleFlight(layout, progress),
+        )
+        // Перемотка и кнопки прижаты к низу экрана, обложка и название остаются сверху.
+        Spacer(Modifier.weight(1f))
+        ProgressBlock(track, graph.playbackController)
+        Spacer(Modifier.height(YDimens.Grid * 2))
+        Controls(player, graph.playbackController)
+        VolumeBlock(player.volume, graph.playbackController::setVolume)
+        Spacer(Modifier.height(YDimens.NowPlayingBottomGap))
+    }
+}
+
+// Заголовок прилетает с места названия в мини-плеере и растёт до полного размера вместе со шкалой.
+private fun Modifier.titleFlight(layout: SheetLayout, progress: () -> Float): Modifier =
+    graphicsLayer {
+        val fraction = progress()
+        translationY = (1f - fraction) * (SheetLayout.MiniTitleTop - layout.titleTop).toPx()
+        val scale = lerp(MINI_TITLE_SCALE, 1f, fraction)
+        scaleX = scale
+        scaleY = scale
+    }
+
+@Composable
+private fun NowPlayingTopBar(actions: SPlayerActions, waveAction: STrackWaveAction?) {
+    Row(
+        modifier = Modifier.fillMaxWidth().height(YDimens.TopBarHeight).padding(horizontal = YDimens.Grid),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PlainIconButton(R.drawable.ic_chevron_down, stringResource(R.string.cd_collapse), actions.onCollapse, tint = YColors.InkSecondary)
+        Text(
+            stringResource(R.string.now_playing),
+            style = YType.TopBarTitle,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        waveAction?.let { selected ->
+            PlainIconButton(
+                R.drawable.ic_wave,
+                stringResource(R.string.cd_track_wave),
+                selected.onToggle,
+                tint = if (selected.isArmed) YColors.Ink else YColors.InkSecondary,
+                modifier = if (selected.isArmed) Modifier.background(YColors.Selected, YShape.RowCard) else Modifier,
+            )
+        }
+        actions.onOpenLyrics?.let { onLyrics ->
+            PlainIconButton(R.drawable.ic_lyrics, stringResource(R.string.cd_lyrics), onLyrics, tint = YColors.InkSecondary)
+        }
+        PlainIconButton(R.drawable.ic_queue, stringResource(R.string.cd_queue), actions.onOpenQueue, tint = YColors.InkSecondary)
+    }
+}
+
+private data class STrackWaveAction(val isArmed: Boolean, val onToggle: () -> Unit)
+
+@Composable
+private fun trackWaveAction(trackId: String): STrackWaveAction? {
+    if (!YandexTrackId.matches(trackId)) return null
+    val wave = LocalAppGraph.current.waveSession
+    val state by wave.state.collectAsStateWithLifecycle()
+    return STrackWaveAction(state.armedTrackId == trackId) { wave.toggleTrackWave(trackId) }
+}
+
+private data class TitleInfo(val track: NowPlayingTrack, val libertyBadge: ELibertyBadge?, val isLiked: Boolean)
+
+private data class TitleActions(val onLike: () -> Unit, val onOpenAlbum: () -> Unit, val onOpenArtist: (() -> Unit)?)
+
+@Composable
+private fun TitleRow(info: TitleInfo, actions: TitleActions, modifier: Modifier) {
+    val track = info.track
+    Row(
+        modifier = modifier.fillMaxWidth().padding(horizontal = YDimens.ScreenPadding),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val hasAlbum = track.albumId.isNotBlank()
+        Column(Modifier.weight(1f)) {
+            Text(
+                track.title, style = YType.TrackTitleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = if (hasAlbum) Modifier.clickable(onClick = actions.onOpenAlbum) else Modifier,
+            )
+            Spacer(Modifier.height(YDimens.Grid / 2))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                info.libertyBadge?.let {
+                    LibertyBadge(it)
+                    Spacer(Modifier.width(YDimens.Grid / 2))
+                }
+                Text(
+                    track.artist, style = YType.ArtistLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = actions.onOpenArtist?.takeIf { track.artist.isNotBlank() }
+                        ?.let { Modifier.clickable(onClick = it) } ?: Modifier,
+                )
+            }
+        }
+        LikeButton(isLiked = info.isLiked, onClick = actions.onLike)
+        if (hasAlbum) {
+            PlainIconButton(R.drawable.ic_album, stringResource(R.string.cd_open_album), actions.onOpenAlbum, tint = YColors.InkTertiary)
+        }
+    }
+}
+
+@Composable
+private fun ProgressBlock(track: NowPlayingTrack, controller: PlaybackController) {
+    val player by controller.state.collectAsStateWithLifecycle()
+    var heldFraction by remember(track.id) { mutableStateOf<Float?>(null) }
+    val duration = player.durationMs.takeIf { it > 0L } ?: track.durationMs
+    val fraction = if (duration > 0L) (player.positionMs.toFloat() / duration).coerceIn(0f, 1f) else 0f
+    val displayedPosition = heldFraction?.let { (it * duration).toLong() } ?: player.positionMs
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = YDimens.ScreenPadding)) {
+        val accent = LocalAccentColor.current
+        Slider(
+            value = heldFraction ?: fraction,
+            onValueChange = { heldFraction = it },
+            onValueChangeFinished = {
+                heldFraction?.let { controller.seekTo((it * duration).toLong()) }
+                heldFraction = null
+            },
+            enabled = duration > 0L,
+            colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent, inactiveTrackColor = YColors.Edge),
+            modifier = Modifier.fillMaxWidth().height(40.dp),
+        )
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(TimeFormat.minutesSeconds(displayedPosition), style = YType.Meta)
+            Text(TimeFormat.minutesSeconds(duration), style = YType.Meta)
+        }
+    }
+}
+
+@Composable
+private fun Controls(player: PlayerUiState, controller: PlaybackController) {
+    val accent = LocalAccentColor.current
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = YDimens.ScreenPadding),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PlainIconButton(
+            R.drawable.ic_shuffle,
+            stringResource(R.string.cd_shuffle),
+            controller::toggleShuffle,
+            tint = if (player.shuffleEnabled) accent else YColors.InkTertiary,
+        )
+        PlainIconButton(R.drawable.ic_previous, stringResource(R.string.cd_previous), controller::previous)
+        PlayPauseButton(isPlaying = player.isPlayRequested, onClick = controller::togglePlayPause)
+        PlainIconButton(R.drawable.ic_next, stringResource(R.string.cd_next), controller::next)
+        PlainIconButton(
+            if (player.repeatSetting == RepeatSetting.ONE) R.drawable.ic_repeat_one else R.drawable.ic_repeat,
+            stringResource(R.string.cd_repeat),
+            controller::cycleRepeat,
+            tint = if (player.repeatSetting == RepeatSetting.OFF) YColors.InkTertiary else accent,
+        )
+    }
+}
+
+@Composable
+private fun VolumeBlock(volume: Float, onVolume: (Float) -> Unit) {
+    val label = stringResource(R.string.cd_player_volume)
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = YDimens.ScreenPadding),
+        horizontalArrangement = Arrangement.spacedBy(YDimens.Grid, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(R.drawable.ic_player_volume), contentDescription = null, tint = YColors.InkSecondary, modifier = Modifier.size(YDimens.PillIcon))
+        Slider(
+            value = volume,
+            onValueChange = onVolume,
+            colors = SliderDefaults.colors(thumbColor = YColors.InkSecondary, activeTrackColor = YColors.InkSecondary, inactiveTrackColor = YColors.Edge),
+            modifier = Modifier.widthIn(max = 140.dp).height(36.dp).semantics { contentDescription = label },
+        )
+    }
+}
+
+@Composable
+private fun PlayPauseButton(isPlaying: Boolean, onClick: () -> Unit) {
+    val icon = if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play
+    val description = stringResource(if (isPlaying) R.string.cd_pause else R.string.cd_play)
+    Box(
+        modifier = Modifier.size(YDimens.PlayButton).clickable(onClick = onClick).clip(CircleShape).background(LocalAccentColor.current),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(icon), contentDescription = description, tint = YColors.OnAccent, modifier = Modifier.size(YDimens.PlayIcon))
+    }
+}
