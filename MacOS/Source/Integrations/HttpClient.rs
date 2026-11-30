@@ -91,6 +91,24 @@ impl CHttpClient {
         self.get_with_timeout(url, TIMEOUT)
     }
 
+    /// Запрашивает короткий префикс файла для определения контейнера.
+    #[cfg(target_os = "macos")]
+    #[allow(dead_code)] // Используется при подготовке оригинальных версий Glow.
+    pub fn get_prefix(&self, url: &Url, length: usize) -> Result<ureq::Response> {
+        ensure!(
+            url.scheme() == "https" && length > 0,
+            "Некорректный диапазон аудиофайла"
+        );
+        let range = format!("bytes=0-{}", length - 1);
+        Self::check(
+            self.agents(url)
+                .0
+                .get(url.as_str())
+                .set("Range", &range)
+                .call(),
+        )
+    }
+
     /// Позволяет отвести больше времени на загрузку большого файла.
     pub fn get_with_timeout(&self, url: &Url, timeout: Duration) -> Result<ureq::Response> {
         ensure!(

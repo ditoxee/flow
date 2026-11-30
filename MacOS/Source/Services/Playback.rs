@@ -1,12 +1,19 @@
 use anyhow::{Result, anyhow};
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
-use objc2_av_foundation::{AVPlayer, AVPlayerItem, AVPlayerItemStatus, AVPlayerTimeControlStatus};
+use objc2_av_foundation::{
+    AVPlayer, AVPlayerItem, AVPlayerItemStatus, AVPlayerStatus, AVPlayerTimeControlStatus,
+    AVURLAsset,
+};
 use objc2_core_media::CMTime;
-use objc2_foundation::{NSString, NSURL};
+use objc2_foundation::{NSDictionary, NSProcessInfo, NSString, NSURL};
 use url::Url;
 
 const TIMESCALE: i32 = 1000;
+// Значение ключа Apple, доступного с macOS 14. Строка не добавляет сильную ссылку при загрузке приложения.
+const MIME_OPTION: &str = "AVURLAssetOutOfBandMIMETypeKey";
+const MINIMUM_TYPED_STREAM_VERSION: isize = 14;
+const PRELOAD_DURATION: f64 = 5.0;
 
 pub struct CPlayback {
     c_Player: Retained<AVPlayer>,
@@ -15,18 +22,67 @@ pub struct CPlayback {
 
 impl CPlayback {
     pub fn new(url: &Url, volume: f32, is_fast_start: bool) -> Result<Self> {
+        Self::with_mime(url, volume, is_fast_start, None)
+    }
+
+    /// Указывает контейнер для потока, который CDN отдаёт без расширения и аудио MIME.
+    #[allow(dead_code)] // Используется в Glow, а GPUI-клиент открывает обычные адреса.
+    pub fn with_mime(
+        url: &Url,
+        volume: f32,
+        is_fast_start: bool,
+        mime: Option<&str>,
+    ) -> Result<Self> {
         let marker =
             MainThreadMarker::new().ok_or_else(|| anyhow!("Плеер требует главный поток macOS"))?;
         let address = NSURL::URLWithString(&NSString::from_str(url.as_str()))
             .ok_or_else(|| anyhow!("Недопустимая ссылка аудио"))?;
-        // AVPlayer создаётся на главном потоке и остаётся внутри GPUI-сущности.
-        let player = unsafe { AVPlayer::playerWithURL(&address, marker) };
+        // AVPlayer и AVPlayerItem создаются на главном потоке.
+        let player = unsafe {
+            if let Some(mime) = mime {
+                let options: Retained<NSDictionary<NSString, objc2::runtime::AnyObject>> =
+                    NSDictionary::from_slices(
+                        &[&*NSString::from_str(MIME_OPTION)],
+                        &[&*NSString::from_str(mime)],
+                    );
+                let asset = AVURLAsset::URLAssetWithURL_options(&address, Some(&options));
+                let audio = AVPlayerItem::playerItemWithAsset(&asset, marker);
+                AVPlayer::playerWithPlayerItem(Some(&audio), marker)
+            } else {
+                AVPlayer::playerWithURL(&address, marker)
+            }
+        };
         let playback = Self {
             c_Player: player,
             c_IsFastStart: is_fast_start,
         };
         playback.set_volume(volume);
         Ok(playback)
+    }
+
+    /// Проверяет доступность переопределения MIME в системном плеере.
+    #[allow(dead_code)] // Этот режим используется в Glow.
+    pub fn supports_typed_stream() -> bool {
+        NSProcessInfo::processInfo()
+            .operatingSystemVersion()
+            .majorVersion
+            >= MINIMUM_TYPED_STREAM_VERSION
+    }
+
+    /// Запускает буферизацию подготовленного элемента без вывода звука.
+    #[allow(dead_code)] // Предзагрузкой управляет очередь Glow.
+    pub fn prime(&self) -> bool {
+        // AVFoundation допускает preroll только для готового AVPlayer.
+        unsafe {
+            if self.c_Player.status() != AVPlayerStatus::ReadyToPlay {
+                return self.state().has_failed;
+            }
+            if let Some(audio) = self.current_item() {
+                audio.setPreferredForwardBufferDuration(PRELOAD_DURATION);
+            }
+            self.c_Player.prerollAtRate_completionHandler(1.0, None);
+        }
+        true
     }
 
     pub fn play(&self) {
@@ -81,9 +137,10 @@ impl CPlayback {
                     || current
                         .as_ref()
                         .is_some_and(|track| track.status() == AVPlayerItemStatus::Unknown),
-                has_failed: current
-                    .as_ref()
-                    .is_some_and(|track| track.status() == AVPlayerItemStatus::Failed),
+                has_failed: self.c_Player.status() == AVPlayerStatus::Failed
+                    || current
+                        .as_ref()
+                        .is_some_and(|track| track.status() == AVPlayerItemStatus::Failed),
                 has_ended: false,
                 is_stopped: self.c_Player.rate() == 0.,
             }

@@ -1,7 +1,51 @@
 use super::*;
+use crate::backend::{EStreamTarget, SStream};
+use crate::library::EQuality;
+use std::time::{Duration, Instant};
 
 // Храним историю компактной, чтобы она целиком открывалась без ожидания сети.
 const RECENT_LIMIT: usize = 100;
+// Подготовленные потоки живут недолго: CDN может выдать подписанный URL.
+const PRELOAD_LIFETIME: Duration = Duration::from_secs(5 * 60);
+const PRELOAD_LIMIT: usize = 2;
+const PRELOAD_POLL_INTERVAL: f64 = 0.25;
+
+#[derive(Clone, Eq, PartialEq)]
+struct SStreamKey {
+    s_Track: String,
+    s_Source: ESource,
+    s_Original: Option<Url>,
+    s_Quality: EQuality,
+    s_AccountRequest: u64,
+}
+
+enum EPreload {
+    Loading,
+    Failed,
+    Ready(Box<SPreparedStream>),
+}
+
+struct SPreparedStream {
+    s_Stream: SStream,
+    s_Player: Option<CPlayback>,
+    s_IsPrimed: bool,
+    s_ReadyAt: Instant,
+}
+
+struct SPreload {
+    s_Key: SStreamKey,
+    s_Request: u64,
+    s_State: EPreload,
+}
+
+#[derive(Default)]
+pub(super) struct CPrefetch {
+    c_Entries: Vec<SPreload>,
+    c_InFlight: usize,
+    c_NextRequest: u64,
+    c_Waiting: Option<u64>,
+    c_NextPoll: f64,
+}
 
 impl CGlow {
     pub fn play_queue(&mut self, mut tracks: Vec<STrack>, index: usize) {
@@ -103,6 +147,9 @@ impl CGlow {
         self.c_IsPlayingManual = false;
         self.c_HasRecordedCurrent = false;
         self.c_PlayerRequest += 1;
+        self.c_Prefetch.c_Waiting = None;
+        self.c_HasRetriedStream = false;
+        self.c_IsNetworkPlayback = track.source != ESource::Local;
         self.c_SeekOnLoad = position;
         self.c_Position = position;
         self.c_Duration = track.duration;
@@ -117,21 +164,214 @@ impl CGlow {
             self.request_lyrics();
         }
         if !self.c_IsHeadless {
-            let original = self.original_for(&track).cloned();
-            self.c_Backend.stream(
-                self.c_PlayerRequest,
-                track,
-                self.c_Library.quality,
-                original,
-            );
+            self.load_stream(track);
         }
     }
 
-    pub(super) fn receive_stream(&mut self, result: anyhow::Result<crate::backend::SStream>) {
+    fn load_stream(&mut self, track: STrack) {
+        let key = self.stream_key(&track);
+        if let Some(index) = self
+            .c_Prefetch
+            .c_Entries
+            .iter()
+            .position(|entry| entry.s_Key == key)
+        {
+            let entry = &self.c_Prefetch.c_Entries[index];
+            if matches!(entry.s_State, EPreload::Loading) {
+                self.c_Prefetch.c_Waiting = Some(entry.s_Request);
+                return;
+            }
+            let entry = self.c_Prefetch.c_Entries.swap_remove(index);
+            if let EPreload::Ready(prepared) = entry.s_State
+                && prepared.s_ReadyAt.elapsed() < PRELOAD_LIFETIME
+            {
+                let player = prepared
+                    .s_Player
+                    .filter(|player| !player.state().has_failed);
+                self.receive_stream(Ok(prepared.s_Stream), player);
+                return;
+            }
+        }
+        self.c_Backend.stream(
+            EStreamTarget::Current(self.c_PlayerRequest),
+            track,
+            key.s_Quality,
+            key.s_Original,
+        );
+    }
+
+    fn stream_key(&self, track: &STrack) -> SStreamKey {
+        SStreamKey {
+            s_Track: track.key(),
+            s_Source: track.source,
+            s_Original: self.original_for(track).cloned(),
+            s_Quality: self.c_Library.quality,
+            s_AccountRequest: self.c_AuthRequest,
+        }
+    }
+
+    fn upcoming_tracks(&self) -> Vec<STrack> {
+        let armed_wave = self.c_Wave.as_ref().filter(|wave| wave.s_IsArmed);
+        if let Some(wave) = armed_wave {
+            return wave
+                .s_Ready
+                .iter()
+                .flat_map(|batch| &batch.s_Tracks)
+                .take(PRELOAD_LIMIT)
+                .cloned()
+                .collect();
+        }
+        let wrap = self.c_Repeat == ERepeat::All && self.c_Wave.is_none();
+        let current = self.track();
+        let mut upcoming: Vec<STrack> = Vec::new();
+        for track in self
+            .c_ManualQueue
+            .iter()
+            .chain(self.c_Queue.iter().skip(self.c_Index + 1))
+            .chain(
+                self.c_Queue
+                    .iter()
+                    .take(if wrap { self.c_Index } else { 0 }),
+            )
+        {
+            let matches = |other: &STrack| other.id == track.id && other.source == track.source;
+            if current.is_some_and(matches) || upcoming.iter().any(matches) {
+                continue;
+            }
+            upcoming.push(track.clone());
+            if upcoming.len() == PRELOAD_LIMIT {
+                break;
+            }
+        }
+        upcoming
+    }
+
+    pub(super) fn poll_prefetch(&mut self, clock: f64, tx: &mut Tx) {
+        if self.c_IsHeadless || !self.c_IsPlaying || !self.c_HasRecordedCurrent {
+            return;
+        }
+        if clock >= self.c_Prefetch.c_NextPoll {
+            self.c_Prefetch.c_NextPoll = clock + PRELOAD_POLL_INTERVAL;
+            self.refresh_prefetch();
+        }
+        tx.wake_at(self.c_Prefetch.c_NextPoll);
+    }
+
+    fn refresh_prefetch(&mut self) {
+        let upcoming = self
+            .upcoming_tracks()
+            .into_iter()
+            .filter(|track| track.source != ESource::Local)
+            .map(|track| (self.stream_key(&track), track))
+            .collect::<Vec<_>>();
+        let waiting = self.c_Prefetch.c_Waiting;
+        self.c_Prefetch.c_Entries.retain_mut(|entry| {
+            if waiting == Some(entry.s_Request) {
+                return true;
+            }
+            if !upcoming.iter().any(|(key, _)| key == &entry.s_Key) {
+                return false;
+            }
+            if let EPreload::Ready(prepared) = &mut entry.s_State {
+                if prepared.s_ReadyAt.elapsed() >= PRELOAD_LIFETIME {
+                    return false;
+                }
+                if let Some(player) = &prepared.s_Player
+                    && !prepared.s_IsPrimed
+                {
+                    prepared.s_IsPrimed = player.prime();
+                }
+            }
+            true
+        });
+        for (key, track) in upcoming {
+            if self.c_Prefetch.c_InFlight >= PRELOAD_LIMIT {
+                break;
+            }
+            if self
+                .c_Prefetch
+                .c_Entries
+                .iter()
+                .any(|entry| entry.s_Key == key)
+            {
+                continue;
+            }
+            self.c_Prefetch.c_NextRequest += 1;
+            let request = self.c_Prefetch.c_NextRequest;
+            self.c_Backend.stream(
+                EStreamTarget::Upcoming(request),
+                track,
+                key.s_Quality,
+                key.s_Original.clone(),
+            );
+            self.c_Prefetch.c_InFlight += 1;
+            self.c_Prefetch.c_Entries.push(SPreload {
+                s_Key: key,
+                s_Request: request,
+                s_State: EPreload::Loading,
+            });
+        }
+    }
+
+    pub(super) fn receive_preloaded(&mut self, request: u64, result: anyhow::Result<SStream>) {
+        self.c_Prefetch.c_InFlight -= 1;
+        let Some(index) = self
+            .c_Prefetch
+            .c_Entries
+            .iter()
+            .position(|entry| entry.s_Request == request)
+        else {
+            return;
+        };
+        if self.c_Prefetch.c_Waiting == Some(request) {
+            self.c_Prefetch.c_Waiting = None;
+            self.c_Prefetch.c_Entries.swap_remove(index);
+            self.receive_stream(result, None);
+            return;
+        }
+        let entry = &mut self.c_Prefetch.c_Entries[index];
+        entry.s_State = match result {
+            Ok(stream) => {
+                let original = stream
+                    .s_Original
+                    .as_ref()
+                    .and_then(|result| result.as_ref().ok());
+                let (url, mime) = original.map_or((&stream.s_Standard, None), |audio| {
+                    (&audio.s_Url, audio.s_Mime)
+                });
+                let is_fast = entry.s_Key.s_Source == ESource::YouTube;
+                let player = make_player(url, self.c_Volume, is_fast, mime)
+                    .inspect_err(|error| eprintln!("Не удалось подготовить аудиобуфер: {error:#}"))
+                    .ok();
+                EPreload::Ready(Box::new(SPreparedStream {
+                    s_Stream: stream,
+                    s_Player: player,
+                    s_IsPrimed: false,
+                    s_ReadyAt: Instant::now(),
+                }))
+            }
+            Err(error) => {
+                eprintln!("Не удалось подготовить следующий поток: {error:#}");
+                EPreload::Failed
+            }
+        };
+    }
+
+    pub(super) fn receive_stream(
+        &mut self,
+        result: anyhow::Result<SStream>,
+        prepared: Option<CPlayback>,
+    ) {
         let result = result.and_then(|stream| {
+            let (original_player, standard_player) =
+                if stream.s_Original.as_ref().is_some_and(Result::is_ok) {
+                    (prepared, None)
+                } else {
+                    (None, prepared)
+                };
             match stream.s_Original.transpose() {
                 Ok(Some(original)) if !self.c_AreOriginalsDisabled => {
-                    if self.try_original(original) {
+                    if self.try_original(original, original_player) {
                         self.c_OriginalFallback = Some(stream.s_Standard);
                         return Ok(());
                     }
@@ -142,34 +382,46 @@ impl CGlow {
                 }
                 _ => {}
             }
-            self.open_stream(&stream.s_Standard)
+            self.open_stream(&stream.s_Standard, None, standard_player)
         });
         if let Err(error) = result {
+            eprintln!("Не удалось открыть аудиопоток: {error:#}");
+            if self.retry_stream() {
+                return;
+            }
             self.c_IsPlaying = false;
             self.c_IsBuffering = false;
             self.status(format!("Не удалось воспроизвести трек: {error}"));
         }
     }
 
-    fn try_original(&mut self, original: tempfile::NamedTempFile) -> bool {
-        let opened = Url::from_file_path(original.path())
-            .map_err(|()| anyhow::anyhow!("Некорректный путь оригинальной версии"))
-            .and_then(|url| self.open_stream(&url));
+    fn try_original(
+        &mut self,
+        original: crate::originals::SOriginalAudio,
+        prepared: Option<CPlayback>,
+    ) -> bool {
+        let opened = self.open_stream(&original.s_Url, original.s_Mime, prepared);
         if let Err(error) = opened {
             eprintln!("Оригинальная версия трека: {error}");
             self.mark_original_unavailable();
             return false;
         }
-        self.c_OriginalAudio = Some(original);
+        self.c_OriginalAudio = original.s_File;
         true
     }
 
-    fn open_stream(&mut self, url: &Url) -> anyhow::Result<()> {
+    fn open_stream(
+        &mut self,
+        url: &Url,
+        mime: Option<&str>,
+        prepared: Option<CPlayback>,
+    ) -> anyhow::Result<()> {
         let is_fast = self
             .track()
             .is_some_and(|track| track.source == ESource::YouTube);
-        let player = CPlayback::new(url, self.c_Volume, is_fast);
-        let player = player?;
+        self.c_IsNetworkPlayback = url.scheme() == "https";
+        let player = prepared.map_or_else(|| make_player(url, self.c_Volume, is_fast, mime), Ok)?;
+        player.set_volume(self.c_Volume);
         if self.c_SeekOnLoad > 0.0 {
             player.seek(self.c_SeekOnLoad);
         }
@@ -181,7 +433,6 @@ impl CGlow {
         {
             self.c_Meter = CAudioMeter::default();
         }
-        self.feedback("trackStarted");
         Ok(())
     }
 
@@ -198,7 +449,7 @@ impl CGlow {
         self.mark_original_unavailable();
         self.c_SeekOnLoad = self.c_Position;
         self.c_IsBuffering = true;
-        let restored = self.open_stream(&standard);
+        let restored = self.open_stream(&standard, None, None);
         self.c_OriginalAudio = None;
         match restored {
             Ok(()) => true,
@@ -207,6 +458,29 @@ impl CGlow {
                 false
             }
         }
+    }
+
+    fn retry_stream(&mut self) -> bool {
+        if self.c_HasRetriedStream || !self.c_IsNetworkPlayback || !self.c_IsPlaying {
+            return false;
+        }
+        let Some(track) = self.track().cloned() else {
+            return false;
+        };
+        self.c_HasRetriedStream = true;
+        self.c_Player = None;
+        self.c_PlayerRequest += 1;
+        self.c_SeekOnLoad = self.c_Position;
+        self.c_IsBuffering = !self.c_IsHeadless;
+        if !self.c_IsHeadless {
+            self.c_Backend.stream(
+                EStreamTarget::Retry(self.c_PlayerRequest),
+                track,
+                self.c_Library.quality,
+                None,
+            );
+        }
+        true
     }
 
     #[cfg(target_os = "macos")]
@@ -254,7 +528,7 @@ impl CGlow {
         };
         let state = player.state();
         if state.has_failed {
-            if self.restore_standard_stream() {
+            if self.restore_standard_stream() || self.retry_stream() {
                 return true;
             }
             self.c_Player = None;
@@ -277,10 +551,15 @@ impl CGlow {
             self.advance(true);
             return true;
         }
-        let has_changed = (state.position - self.c_Position).abs() > 0.01
+        let position = if state.is_buffering && state.position == 0.0 {
+            self.c_Position
+        } else {
+            state.position
+        };
+        let has_changed = (position - self.c_Position).abs() > 0.01
             || self.c_IsBuffering != state.is_buffering
             || state.duration > 0.0 && self.c_Duration != state.duration;
-        self.c_Position = state.position;
+        self.c_Position = position;
         self.c_IsBuffering = state.is_buffering;
         if state.duration > 0.0 {
             self.c_Duration = state.duration;
@@ -293,6 +572,7 @@ impl CGlow {
             return;
         }
         self.c_HasRecordedCurrent = true;
+        self.feedback("trackStarted");
         let Some(track) = self.track().cloned() else {
             return;
         };
@@ -609,6 +889,7 @@ impl CGlow {
             player.pause();
         }
         self.c_PlayerRequest += 1;
+        self.c_Prefetch.c_Waiting = None;
         self.c_IsPlaying = false;
         self.c_IsBuffering = true;
     }
@@ -659,9 +940,55 @@ impl CGlow {
     }
 }
 
+fn make_player(
+    url: &Url,
+    volume: f32,
+    is_fast: bool,
+    mime: Option<&str>,
+) -> anyhow::Result<CPlayback> {
+    match mime {
+        Some(mime) => CPlayback::with_mime(url, volume, is_fast, Some(mime)),
+        None => CPlayback::new(url, volume, is_fast),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn готовит_два_трека_в_порядке_ручной_и_основной_очереди() {
+        let mut glow = CGlow::default();
+        let track = |id: &str| STrack {
+            id: id.into(),
+            ..Default::default()
+        };
+        glow.play_queue(vec![track("current"), track("second"), track("third")], 0);
+        glow.play_next(track("manual"));
+        assert_eq!(
+            glow.upcoming_tracks()
+                .iter()
+                .map(|track| track.id.as_str())
+                .collect::<Vec<_>>(),
+            ["manual", "second"]
+        );
+    }
+
+    #[test]
+    fn повторяет_сетевой_поток_один_раз_с_текущей_позиции() {
+        let mut glow = CGlow::default();
+        glow.play_queue(
+            vec![STrack {
+                id: "42".into(),
+                ..Default::default()
+            }],
+            0,
+        );
+        glow.c_Position = 12.0;
+        assert!(glow.retry_stream());
+        assert_eq!(glow.c_SeekOnLoad, 12.0);
+        assert!(!glow.retry_stream());
+    }
 
     #[test]
     fn сохраняет_ошибку_загрузки_оригинала() {
@@ -680,10 +1007,13 @@ mod tests {
         glow.play_queue(vec![track.clone()], 0);
         assert!(glow.original_for(&track).is_some());
 
-        glow.receive_stream(Ok(crate::backend::SStream {
-            s_Standard: missing,
-            s_Original: Some(Err(anyhow::anyhow!("Оригинал недоступен"))),
-        }));
+        glow.receive_stream(
+            Ok(crate::backend::SStream {
+                s_Standard: missing,
+                s_Original: Some(Err(anyhow::anyhow!("Оригинал недоступен"))),
+            }),
+            None,
+        );
 
         assert!(glow.has_original_failed(&track));
         assert!(glow.original_for(&track).is_none());

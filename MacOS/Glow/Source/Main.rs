@@ -57,6 +57,15 @@ use rune::{App, AppSpec, Chrome, ColorScheme};
 use state::CGlow;
 
 fn main() {
+    #[cfg(target_os = "macos")]
+    if let Some(result) = state::update::mac_update::run_helper() {
+        if let Err(error) = result {
+            eprintln!("Не удалось завершить обновление Glow: {error:#}");
+            std::process::exit(1);
+        }
+        return;
+    }
+
     App::new(AppSpec::<CGlow> {
         min_size: Some((1100., 740.)),
         setup: Some(CGlow::setup),

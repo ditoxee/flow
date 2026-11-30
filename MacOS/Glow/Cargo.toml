@@ -1,6 +1,6 @@
 [package]
 name = "glow-music"
-version = "0.2.1"
+version = "0.2.2"
 edition = "2024"
 
 [[bin]]
@@ -27,9 +27,9 @@ url = "2"
 [target.'cfg(target_os = "macos")'.dependencies]
 rune = { git = "https://github.com/anomalyco/rune", rev = "f82a87d29a229fb16dfc5796f72f375bf372e442", default-features = false, features = ["metal-backend"] }
 objc2 = "0.6"
-objc2-av-foundation = { version = "0.3.2", default-features = false, features = ["AVPlayer", "AVPlayerItem", "AVPlayerItemTrack", "AVAssetTrack", "AVAudioMix", "AVMediaFormat", "objc2-core-media", "objc2-media-toolbox"] }
+objc2-av-foundation = { version = "0.3.2", default-features = false, features = ["AVAsset", "block2", "AVPlayer", "AVPlayerItem", "AVPlayerItemTrack", "AVAssetTrack", "AVAudioMix", "AVMediaFormat", "objc2-core-media", "objc2-media-toolbox"] }
 objc2-core-media = { version = "0.3.2", default-features = false, features = ["CMTime"] }
-objc2-foundation = { version = "0.3.2", default-features = false, features = ["NSArray", "NSString", "NSURL", "NSError", "NSDictionary", "NSValue"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["NSProcessInfo", "NSArray", "NSString", "NSURL", "NSError", "NSDictionary", "NSValue"] }
 objc2-core-audio-types = { version = "0.3.2", default-features = false, features = ["CoreAudioBaseTypes"] }
 objc2-media-toolbox = { version = "0.3.2", default-features = false, features = ["MTAudioProcessingTap", "objc2", "objc2-core-audio-types", "objc2-core-media"] }
 objc2-cf-network = { version = "0.3.2", default-features = false, features = ["CFProxySupport"] }

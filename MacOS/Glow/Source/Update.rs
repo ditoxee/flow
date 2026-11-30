@@ -11,9 +11,16 @@ use sha2::{Digest, Sha256};
 use std::{
     fs::File,
     io::{Read, Write},
-    path::PathBuf,
     time::Duration,
 };
+
+#[cfg(target_os = "macos")]
+#[path = "MacUpdate.rs"]
+pub(crate) mod mac_update;
+#[cfg(target_os = "macos")]
+pub(crate) use mac_update::SDownloadedUpdate;
+#[cfg(not(target_os = "macos"))]
+pub(crate) type SDownloadedUpdate = std::path::PathBuf;
 
 const RELEASE_API: &str = "https://api.github.com/repos/ditoxee/flow/releases/latest";
 const RELEASE_DOWNLOAD: &str = "/ditoxee/flow/releases/download/";
@@ -110,11 +117,10 @@ impl CGlow {
             .send(move || EEvent::UpdateDownloaded(download(&http, &release)));
     }
 
-    pub(super) fn receive_installer(&mut self, result: Result<PathBuf>, tx: &mut Tx) {
+    pub(super) fn receive_installer(&mut self, result: Result<SDownloadedUpdate>, tx: &mut Tx) {
         self.c_Updater.c_IsDownloading = false;
-        match result.and_then(|path| tx.open_path(&path).context("Не удалось открыть установщик"))
-        {
-            Ok(()) => self.status("Установщик Glow проверен"),
+        match result.and_then(|installer| apply_installer(installer, tx)) {
+            Ok(message) => self.status(message),
             Err(error) => {
                 let message = format!("Не удалось открыть обновление: {error}");
                 self.c_Updater.c_Error = Some(message.clone());
@@ -130,6 +136,20 @@ impl CGlow {
             .as_ref()
             .map(|release| release.c_Version.clone());
     }
+}
+
+#[cfg(target_os = "macos")]
+fn apply_installer(installer: SDownloadedUpdate, tx: &mut Tx) -> Result<&'static str> {
+    mac_update::start_helper(installer)?;
+    tx.quit();
+    Ok("Glow перезапускается для установки обновления")
+}
+
+#[cfg(not(target_os = "macos"))]
+fn apply_installer(installer: SDownloadedUpdate, tx: &mut Tx) -> Result<&'static str> {
+    tx.open_path(&installer)
+        .context("Не удалось открыть установщик")?;
+    Ok("Установщик Glow проверен")
 }
 
 fn find_update(http: &CHttpClient) -> Result<Option<SRelease>> {
@@ -217,7 +237,7 @@ fn asset_name() -> &'static str {
     }
 }
 
-fn download(http: &CHttpClient, release: &SRelease) -> Result<PathBuf> {
+fn download(http: &CHttpClient, release: &SRelease) -> Result<SDownloadedUpdate> {
     let file_name = asset_name();
     ensure!(
         !file_name.is_empty(),
@@ -230,6 +250,11 @@ fn download(http: &CHttpClient, release: &SRelease) -> Result<PathBuf> {
     verify_download(response.into_reader(), &mut installer, release)?;
     installer.sync_all()?;
     drop(installer);
+
+    #[cfg(target_os = "macos")]
+    return mac_update::stage(&file_path, &release.c_Version);
+
+    #[cfg(not(target_os = "macos"))]
     Ok(directory.keep().join(file_name))
 }
 

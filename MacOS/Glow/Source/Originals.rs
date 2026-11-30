@@ -14,6 +14,12 @@ const MEDIA_HOST: &str = "raw.githubusercontent.com";
 const MEDIA_PREFIX: &str = "/fcensor-data/FkCensorData_";
 const MAXIMUM_AUDIO_BYTES: u64 = 96 * 1024 * 1024;
 
+pub struct SOriginalAudio {
+    pub s_Url: Url,
+    pub s_Mime: Option<&'static str>,
+    pub s_File: Option<NamedTempFile>,
+}
+
 #[derive(Deserialize)]
 struct SManifest {
     sources: Vec<SSource>,
@@ -67,8 +73,40 @@ pub fn fetch(http: &CHttpClient) -> Result<HashMap<String, Url>> {
     Ok(originals)
 }
 
-/// Подготавливает временный файл с расширением, соответствующим фактическому формату записи.
-pub fn prepare_audio(http: &CHttpClient, url: &Url) -> Result<NamedTempFile> {
+/// Определяет формат потока и сохраняет файл, если плеер не умеет указать MIME.
+pub fn prepare_audio(http: &CHttpClient, url: &Url) -> Result<SOriginalAudio> {
+    #[cfg(target_os = "macos")]
+    if crate::playback::CPlayback::supports_typed_stream() {
+        let mut header = [0; 12];
+        http.get_prefix(url, header.len())?
+            .into_reader()
+            .read_exact(&mut header)?;
+        let extension =
+            audio_extension(&header).context("Формат оригинальной версии не поддерживается")?;
+        let mime = match extension {
+            ".mp3" => "audio/mpeg",
+            ".flac" => "audio/flac",
+            ".m4a" => "audio/mp4",
+            ".wav" => "audio/wav",
+            _ => anyhow::bail!("Неизвестный тип аудио"),
+        };
+        return Ok(SOriginalAudio {
+            s_Url: url.clone(),
+            s_Mime: Some(mime),
+            s_File: None,
+        });
+    }
+    let file = download_audio(http, url)?;
+    let address = Url::from_file_path(file.path())
+        .map_err(|()| anyhow::anyhow!("Некорректный путь оригинальной версии"))?;
+    Ok(SOriginalAudio {
+        s_Url: address,
+        s_Mime: None,
+        s_File: Some(file),
+    })
+}
+
+fn download_audio(http: &CHttpClient, url: &Url) -> Result<NamedTempFile> {
     let response = http.get(url)?;
     let mut reader = response.into_reader();
     let mut header = [0; 12];

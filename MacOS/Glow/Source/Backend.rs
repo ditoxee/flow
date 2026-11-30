@@ -26,10 +26,11 @@ const OAUTH_DEVICE_NAME: &str = "Glow (Windows)";
 
 pub enum EEvent {
     UpdateChecked(Result<Option<crate::state::update::SRelease>>),
-    UpdateDownloaded(Result<PathBuf>),
+    UpdateDownloaded(Result<crate::state::update::SDownloadedUpdate>),
     Search(u64, ESource, Result<Vec<STrack>>),
     SearchArtists(u64, ESource, Result<Vec<SArtistSearchResult>>),
     Playback(u64, Result<SStream>),
+    Preloaded(u64, Result<SStream>),
     Originals(Result<std::collections::HashMap<String, Url>>),
     Lyrics(u64, Result<Option<SLyrics>>),
     Artwork(String, Result<Vec<u8>>),
@@ -49,7 +50,13 @@ pub enum EEvent {
 
 pub struct SStream {
     pub s_Standard: Url,
-    pub s_Original: Option<Result<tempfile::NamedTempFile>>,
+    pub s_Original: Option<Result<crate::originals::SOriginalAudio>>,
+}
+
+pub enum EStreamTarget {
+    Current(u64),
+    Retry(u64),
+    Upcoming(u64),
 }
 
 pub struct CBackend {
@@ -147,23 +154,37 @@ impl CBackend {
         });
     }
 
-    pub fn stream(&self, request: u64, track: STrack, quality: EQuality, original: Option<Url>) {
+    pub fn stream(
+        &self,
+        target: EStreamTarget,
+        track: STrack,
+        quality: EQuality,
+        original: Option<Url>,
+    ) {
         let yandex = self.c_Yandex.clone();
         let storage = self.c_Storage.clone();
         self.send(move || {
-            let resolved = resolve(&yandex, storage.as_ref(), &track, quality).map(|standard| {
-                let original = original.filter(|_| {
-                    track.source == ESource::Yandex
-                        && yandex.c_Token.is_some()
-                        && standard.scheme() == "https"
-                });
-                SStream {
-                    s_Standard: standard,
-                    s_Original: original
-                        .map(|url| crate::originals::prepare_audio(&yandex.c_Http, &url)),
+            let should_refresh = matches!(target, EStreamTarget::Retry(_));
+            let resolved = resolve(&yandex, storage.as_ref(), &track, quality, should_refresh).map(
+                |standard| {
+                    let original = original.filter(|_| {
+                        track.source == ESource::Yandex
+                            && yandex.c_Token.is_some()
+                            && standard.scheme() == "https"
+                    });
+                    SStream {
+                        s_Standard: standard,
+                        s_Original: original
+                            .map(|url| crate::originals::prepare_audio(&yandex.c_Http, &url)),
+                    }
+                },
+            );
+            match target {
+                EStreamTarget::Current(request) | EStreamTarget::Retry(request) => {
+                    EEvent::Playback(request, resolved)
                 }
-            });
-            EEvent::Playback(request, resolved)
+                EStreamTarget::Upcoming(request) => EEvent::Preloaded(request, resolved),
+            }
         });
     }
 
@@ -178,7 +199,7 @@ impl CBackend {
         self.send(move || {
             let result = (|| {
                 let storage = storage.as_ref().context("Локальная медиатека недоступна")?;
-                let url = resolve(&yandex, Some(storage), &track, quality)?;
+                let url = resolve(&yandex, Some(storage), &track, quality, false)?;
                 storage.download(&track, &url, &yandex.c_Http)
             })();
             EEvent::Download(track, result)
@@ -221,6 +242,7 @@ fn resolve(
     storage: Option<&CLibrary>,
     track: &STrack,
     quality: EQuality,
+    should_refresh: bool,
 ) -> Result<Url> {
     if let Some(path) = storage
         .map(|storage| storage.file(track))
@@ -231,7 +253,7 @@ fn resolve(
     }
     match track.source {
         ESource::Yandex => yandex.stream(&track.id, quality),
-        ESource::YouTube => youtube::stream(&track.id, false),
+        ESource::YouTube => youtube::stream(&track.id, should_refresh),
         ESource::Local => {
             let path = PathBuf::from(&track.id);
             anyhow::ensure!(path.is_file(), "Аудиофайл недоступен");

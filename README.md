@@ -1,0 +1,58 @@
+# Glow
+
+Неофициальный музыкальный плеер для macOS и Windows на Rust и [Rune](https://github.com/anomalyco/rune).
+
+- Поиск треков и исполнителей в Яндекс Музыке и YouTube Music.
+- «Моя волна», избранное и плейлисты аккаунта Яндекс Музыки.
+- Локальные аудиофайлы, загрузки, подборки, история, очередь воспроизведения и тексты песен.
+- Потоковое воспроизведение и предзагрузка двух следующих треков.
+
+## Установка
+
+Скачайте файл для своей системы в разделе Assets на странице [последнего релиза](https://github.com/ditoxee/flow/releases/latest).
+
+| Система | Файл | Действие |
+| --- | --- | --- |
+| Mac с Apple Silicon | `Glow-macOS-arm64.dmg` | Откройте образ и перетащите `Glow.app` в «Программы». |
+| Mac с Intel | `Glow-macOS-x64.dmg` | Откройте образ и перетащите `Glow.app` в «Программы». |
+| Windows x64 | `Glow-Windows-x64.exe` | Запустите установщик, затем откройте Glow из меню «Пуск». |
+
+В установщики уже входят `yt-dlp` и Deno для воспроизведения YouTube Music. Сборки macOS подписаны ad hoc и выпускаются без нотариализации. Установщик Windows выпускается без подписи Authenticode.
+
+## Обновления
+
+Откройте «Настройки» → «Обновления» → «Проверить обновления». Через «Обновить» Glow скачивает установщик для вашей системы и сверяет его SHA-256.
+
+- **macOS, переход с 0.2.1.** Нажмите «Обновить» или скачайте новый DMG из Releases. Закройте Glow, замените `Glow.app` в папке «Программы» и запустите его снова.
+- **macOS, начиная с 0.2.2.** Glow заменяет установленное приложение и запускает новую версию. Если встроенная установка недоступна, воспользуйтесь DMG из Releases.
+- **Windows.** Glow открывает обычный установщик. Выполните его шаги и снова запустите приложение.
+
+## Подключение Яндекс Музыки
+
+В «Настройках» вставьте свой OAuth-токен Яндекс Музыки и нажмите «Войти с токеном». Для входа по коду выберите «Подключить настройки Android», импортируйте свой файл `.properties` и нажмите «Войти по коду».
+
+| Ключ в `.properties` | Назначение |
+| --- | --- |
+| `yclient.yandexClientId` и `yclient.yandexClientSecret` | OAuth приложения для входа по коду. Интерфейс импорта проверяет наличие обоих значений. |
+| `yclient.yandexSignSalt` | Ключ для воспроизведения потока Яндекс Музыки при любом способе входа. |
+| `yclient.yandexLyricsSignKey` | Необязательный ключ для загрузки текстов песен. |
+
+При входе с токеном ключ потока можно задать через переменную окружения `YCLIENT_YANDEX_SIGN_SALT` или в файле `Yandex.properties`.
+
+Glow хранит OAuth-токен в Связке ключей macOS или Диспетчере учётных данных Windows. Библиотека, подборки, загрузки и `Yandex.properties` находятся в `~/Library/Application Support/Glow` на macOS и `%APPDATA%\Glow` на Windows. Храните свой файл конфигурации вне репозитория.
+
+## Сборка из исходников
+
+Понадобятся Git и Rust через `rustup`. GitHub Actions использует Rust 1.99.0. На macOS установите Xcode Command Line Tools, на Windows используйте MSVC и Visual Studio Build Tools с компонентами C++ и Windows SDK.
+
+```sh
+git clone https://github.com/ditoxee/flow.git
+cd flow/MacOS/Glow
+rustup toolchain install 1.99.0 --profile minimal
+rustup run 1.99.0 cargo run --locked
+rustup run 1.99.0 cargo test --locked
+```
+
+Команда `rustup run 1.99.0 cargo build --release --locked` создаёт `target/release/Glow` на macOS или `target\release\Glow.exe` на Windows. Для YouTube Music в локальной сборке положите `yt-dlp` и `deno` в `.Tools` в корне репозитория. На Windows нужны файлы `yt-dlp.exe` и `deno.exe`.
+
+Интерфейс находится в [`MacOS/Glow/Source`](MacOS/Glow/Source), общие интеграции и сервисы в [`MacOS/Source`](MacOS/Source). Сборку DMG и Windows-установщика описывает [релизный workflow](.github/workflows/Release.yml).

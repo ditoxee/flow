@@ -48,6 +48,7 @@ impl CPlayback {
     pub fn new(url: &Url, volume: f32, _is_fast_start: bool) -> Result<Self> {
         let runtime = CWinRt::initialize(RO_INIT_SINGLETHREADED)?;
         let player = MediaPlayer::new().context("Не удалось запустить медиаплеер Windows")?;
+        player.SetAutoPlay(false)?;
         let session = player.PlaybackSession()?;
         player.SetVolume(f64::from(volume.clamp(0., 1.)))?;
         let signals = Arc::new(SPlaybackSignals::default());
@@ -63,6 +64,25 @@ impl CPlayback {
         playback.watch_media()?;
         playback.set_source(url)?;
         Ok(playback)
+    }
+
+    /// Открывает типизированный файл оригинальной версии на Windows.
+    pub fn with_mime(
+        url: &Url,
+        volume: f32,
+        is_fast_start: bool,
+        mime: Option<&str>,
+    ) -> Result<Self> {
+        anyhow::ensure!(
+            mime.is_none(),
+            "Этот источник требует локальный аудиофайл на Windows"
+        );
+        Self::new(url, volume, is_fast_start)
+    }
+
+    /// Продолжает подготовку источника Windows без запуска воспроизведения.
+    pub fn prime(&self) -> bool {
+        !self.state().is_buffering
     }
 
     fn watch_media(&self) -> Result<()> {

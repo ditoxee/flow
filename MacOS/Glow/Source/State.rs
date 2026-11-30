@@ -173,6 +173,9 @@ pub struct CGlow {
     c_OriginalAudio: Option<tempfile::NamedTempFile>,
     pub c_AreOriginalsDisabled: bool,
     c_PlayerRequest: u64,
+    c_Prefetch: player::CPrefetch,
+    c_HasRetriedStream: bool,
+    c_IsNetworkPlayback: bool,
     c_DetailRequest: u64,
     c_SearchRequest: u64,
     c_LyricsRequest: u64,
@@ -338,6 +341,9 @@ impl Default for CGlow {
             c_OriginalAudio: None,
             c_AreOriginalsDisabled: prefs.s_AreOriginalsDisabled,
             c_PlayerRequest: 0,
+            c_Prefetch: player::CPrefetch::default(),
+            c_HasRetriedStream: false,
+            c_IsNetworkPlayback: false,
             c_DetailRequest: 0,
             c_SearchRequest: 0,
             c_LyricsRequest: 0,
@@ -386,6 +392,7 @@ impl CGlow {
             has_changed = true;
         }
         has_changed |= self.update_playback();
+        self.poll_prefetch(clock, tx);
         has_changed |= self.update_meter(elapsed as f32);
         if self.c_IsPlaying && !self.c_IsReducedMotion && elapsed > 0.0 {
             self.c_Phase = (self.c_Phase + elapsed as f32) % 4096.0;
@@ -405,8 +412,9 @@ impl CGlow {
             EEvent::UpdateChecked(result) => self.receive_update(result),
             EEvent::UpdateDownloaded(result) => self.receive_installer(result, tx),
             EEvent::Playback(request, result) if request == self.c_PlayerRequest => {
-                self.receive_stream(result)
+                self.receive_stream(result, None)
             }
+            EEvent::Preloaded(request, result) => self.receive_preloaded(request, result),
             EEvent::Originals(result) => match result {
                 Ok(originals) => self.c_Originals = originals,
                 Err(error) => eprintln!("Каталог оригинальных версий: {error:#}"),
