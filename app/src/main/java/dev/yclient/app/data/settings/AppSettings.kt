@@ -10,5 +10,5 @@ package dev.yclient.app.data.settings
 data class AppSettings(
     val libertyEnabled: Boolean = true,
     val coverAccentEnabled: Boolean = false,
-    val themeMode: ThemeMode = ThemeMode.DARK,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
 )

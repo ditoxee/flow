@@ -3,7 +3,7 @@
     <string name="yandex_config_import">Import Yandex Music settings</string>
     <string name="yandex_config_ready">Yandex Music settings saved</string>
     <string name="yandex_config_error">Could not import the Yandex Music settings file</string>
-    <string name="yandex_account_connect">Connect Yandex Music</string>
+    <string name="yandex_account_connect">Sign in with a code</string>
     <string name="artist_section">Artists</string>
     <string name="artist_popular">Popular tracks</string>
     <string name="artist_recent">Recent tracks</string>

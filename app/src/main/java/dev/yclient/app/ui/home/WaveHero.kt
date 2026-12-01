@@ -1,85 +1,86 @@
 package dev.yclient.app.ui.home
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import dev.yclient.app.R
 import dev.yclient.app.playback.engine.PlayerUiState
 import dev.yclient.app.playback.engine.WaveUiState
-import dev.yclient.app.ui.theme.YColors
+import dev.yclient.app.ui.components.OutlinedPillButton
 import dev.yclient.app.ui.theme.YDimens
+import dev.yclient.app.ui.theme.YShape
 import dev.yclient.app.ui.theme.YType
 
-/** Станция «Моя волна» с точечным полем Glow и одной кнопкой действия. */
-@Composable
-fun WaveHero(wave: WaveUiState, player: PlayerUiState, isSignedIn: Boolean, onButton: () -> Unit, modifier: Modifier = Modifier) {
-    val isPlaying = wave.isPersonalActive && player.isPlaying
-    Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        WaveVisualizer(isPlaying = isPlaying, modifier = Modifier.matchParentSize())
-        Column(
-            modifier = Modifier.padding(horizontal = YDimens.ScreenPadding),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(YDimens.Grid),
-        ) {
-            WaveControl(wave.isLoading && wave.armedTrackId == null, isSignedIn, wave.isPersonalActive && player.isPlayRequested, onButton)
-            Text(stringResource(R.string.wave_title), style = YType.WaveTitle, textAlign = TextAlign.Center)
-            val detail = waveDetail(wave, player, isSignedIn)
-            if (detail != null) {
-                Text(detail, style = YType.WaveSubtitle, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-        }
-    }
-}
+/** Подзаголовок на ярком фоне чуть приглушён. */
+private const val SUBTITLE_ALPHA = 0.8f
 
+/**
+ * Большая карточка «Моя волна»: градиентные волны ([WaveVisualizer]) текут, пока играет музыка.
+ * Кнопка управляет персональной волной и оставляет отдельной станцию по треку.
+ *
+ * @param seed цвет обложки текущего трека для оттенка волн или null.
+ */
 @Composable
-private fun WaveControl(isLoading: Boolean, isSignedIn: Boolean, isPlaying: Boolean, onClick: () -> Unit) {
-    val label = stringResource(
-        when {
-            !isSignedIn -> R.string.login_title
-            isLoading -> R.string.wave_loading
-            isPlaying -> R.string.action_pause
-            else -> R.string.action_play
-        },
-    )
-    Box(
-        modifier = Modifier.size(YDimens.PlayButton).clip(CircleShape).background(YColors.Accent)
-            .clickable(enabled = !isLoading, role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (isLoading) {
-            CircularProgressIndicator(modifier = Modifier.size(YDimens.PlayIcon), color = YColors.OnAccent)
-        } else {
-            Icon(
-                painterResource(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play),
-                contentDescription = label,
-                tint = YColors.OnAccent,
-                modifier = Modifier.size(YDimens.PlayIcon),
+fun WaveHero(wave: WaveUiState, player: PlayerUiState, isSignedIn: Boolean, seed: Color?, onButton: () -> Unit, modifier: Modifier = Modifier) {
+    val shouldPause = isSignedIn && shouldPauseInWaveHero(wave, player)
+    Box(modifier = modifier.clip(YShape.WaveHero)) {
+        WaveVisualizer(isPlaying = player.isPlaying, seed = seed, modifier = Modifier.fillMaxSize())
+        Column(modifier = Modifier.align(Alignment.BottomStart).padding(YDimens.ScreenPadding)) {
+            Text(stringResource(R.string.wave_title), style = YType.WaveTitle, color = Color.White)
+            Spacer(Modifier.height(YDimens.Grid / 2))
+            Text(
+                subtitle(wave, player),
+                style = YType.WaveSubtitle,
+                color = Color.White.copy(alpha = SUBTITLE_ALPHA),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(YDimens.Grid * 3))
+            OutlinedPillButton(
+                text = stringResource(buttonLabel(wave, isSignedIn, shouldPause)),
+                icon = buttonIcon(shouldPause),
+                onClick = onButton,
+                modifier = Modifier.widthIn(min = YDimens.WavePlayButtonWidth),
             )
         }
     }
 }
 
 @Composable
-private fun waveDetail(wave: WaveUiState, player: PlayerUiState, isSignedIn: Boolean): String? = when {
-    !isSignedIn -> stringResource(R.string.login_title)
-    wave.errorDetail != null -> stringResource(R.string.wave_error, wave.errorDetail)
-    wave.isPersonalActive -> player.current?.let { "${it.title} · ${it.artist}" }
-    else -> null
+private fun subtitle(wave: WaveUiState, player: PlayerUiState): String {
+    val track = player.current
+    return when {
+        wave.errorDetail != null -> stringResource(R.string.wave_error, wave.errorDetail)
+        track != null && (wave.isActive || player.isPlaying) -> "${track.title} · ${track.artist}"
+        else -> stringResource(R.string.wave_subtitle)
+    }
 }
+
+/** Кнопка также ставит обычный трек на паузу; станция по треку остаётся отдельной. */
+internal fun shouldPauseInWaveHero(wave: WaveUiState, player: PlayerUiState): Boolean =
+    player.isPlayRequested && (!wave.isActive || wave.isPersonalActive)
+
+private fun buttonLabel(wave: WaveUiState, isSignedIn: Boolean, shouldPause: Boolean): Int =
+    when {
+        !isSignedIn -> R.string.action_play
+        wave.isLoading && wave.armedTrackId == null -> R.string.wave_loading
+        shouldPause -> R.string.action_pause
+        wave.isPersonalActive -> R.string.action_resume
+        else -> R.string.action_play
+    }
+
+@DrawableRes
+private fun buttonIcon(isPlaying: Boolean): Int = if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play

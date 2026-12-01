@@ -30,7 +30,7 @@ class SettingsStoreTest {
     @Test
     fun themeDefaultsToSystem() =
         runBlocking {
-            assertEquals(ThemeMode.DARK, store().settings.first().themeMode)
+            assertEquals(ThemeMode.SYSTEM, store().settings.first().themeMode)
         }
 
     @Test

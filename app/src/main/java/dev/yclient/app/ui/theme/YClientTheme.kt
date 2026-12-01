@@ -45,7 +45,7 @@ private fun colorScheme(palette: YPalette, isDark: Boolean) =
             onSurface = palette.ink,
             surfaceVariant = palette.placeholder,
             onSurfaceVariant = palette.inkSecondary,
-            outline = palette.edge,
+            outline = palette.inkTertiary,
         )
     } else {
         lightColorScheme(
@@ -57,7 +57,7 @@ private fun colorScheme(palette: YPalette, isDark: Boolean) =
             onSurface = palette.ink,
             surfaceVariant = palette.placeholder,
             onSurfaceVariant = palette.inkSecondary,
-            outline = palette.edge,
+            outline = palette.inkTertiary,
         )
     }
 

@@ -8,13 +8,13 @@ object YDimens {
     val Grid = 8.dp
 
     /** Боковой отступ экранов. */
-    val ScreenPadding = 20.dp
+    val ScreenPadding = 24.dp
 
     /** Высота верхней панели. */
     val TopBarHeight = 56.dp
 
     /** Кнопка-иконка: область нажатия. */
-    val IconButton = 48.dp
+    val IconButton = 44.dp
 
     /** Обычная иконка. */
     val Icon = 24.dp
@@ -59,10 +59,10 @@ object YDimens {
     val MiniCoverRadius = 10.dp
 
     /** Высота мини-плеера (обложка 48 dp + вертикальные отступы). */
-    val MiniPlayerHeight = 68.dp
+    val MiniPlayerHeight = 72.dp
 
     /** Отступ миниатюры и текста мини-плеера от левого края. */
-    val MiniPlayerPadding = 10.dp
+    val MiniPlayerPadding = 16.dp
 
     /** Ширина колонки номера трека. */
     val RowNumberWidth = 36.dp
@@ -78,9 +78,6 @@ object YDimens {
 
     /** Радиус карточки «Моя волна». */
     val WaveHeroRadius = 28.dp
-
-    /** Высота поля точек и содержимого «Моей волны». */
-    val WaveHeroHeight = 286.dp
 
     /** Минимальная ширина кнопки Play на карточке волны. */
     val WavePlayButtonWidth = 148.dp
@@ -104,13 +101,13 @@ object YDimens {
     val BarMargin = 12.dp
 
     /** Радиус карточки мини-плеера. */
-    val PanelRadius = 16.dp
+    val PanelRadius = 22.dp
 
     /** Зазор между карточкой мини-плеера и панелью вкладок: два отдельных плавающих блока. */
     val PanelGap = 8.dp
 
     /** Кнопка play/pause в мини-плеере. */
-    val MiniPlayButton = 36.dp
+    val MiniPlayButton = 40.dp
 
     /** Высота полоски прогресса внизу мини-плеера. */
     val MiniProgressHeight = 2.dp
@@ -128,7 +125,7 @@ object YDimens {
     val RowCoverRadius = 8.dp
 
     /** Высота блока перемотки и кнопок внизу «Сейчас играет» над системным отступом. */
-    val NowPlayingBottomGap = 24.dp
+    val NowPlayingBottomGap = 32.dp
 
     /** Размытие мягкой тени. */
     val ShadowBlur = 24.dp

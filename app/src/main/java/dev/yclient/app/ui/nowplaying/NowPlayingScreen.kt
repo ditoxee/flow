@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -37,12 +39,14 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.yclient.app.R
 import dev.yclient.app.app.LocalAppGraph
 import dev.yclient.app.playback.engine.NowPlayingTrack
+import dev.yclient.app.playback.engine.LyricsState
 import dev.yclient.app.playback.engine.PlaybackController
 import dev.yclient.app.playback.engine.PlayerUiState
 import dev.yclient.app.playback.engine.RepeatSetting
@@ -51,11 +55,11 @@ import dev.yclient.app.ui.components.ELibertyBadge
 import dev.yclient.app.ui.components.LibertyBadge
 import dev.yclient.app.ui.components.LikeButton
 import dev.yclient.app.ui.components.PlainIconButton
+import dev.yclient.app.ui.components.WaveformSlider
 import dev.yclient.app.ui.components.rememberLibertyBadge
 import dev.yclient.app.ui.theme.LocalAccentColor
 import dev.yclient.app.ui.theme.YColors
 import dev.yclient.app.ui.theme.YDimens
-import dev.yclient.app.ui.theme.YShape
 import dev.yclient.app.ui.theme.YType
 import dev.yclient.app.util.TimeFormat
 
@@ -84,16 +88,26 @@ fun NowPlayingScreen(
     val player by remember(graph) { graph.playbackController.state.map { it.copy(positionMs = 0L) }.distinctUntilChanged() }
         .collectAsStateWithLifecycle(graph.playbackController.state.value.copy(positionMs = 0L))
     val likes by graph.trackLikes.state.collectAsStateWithLifecycle()
+    val lyrics by graph.currentLyrics.state.collectAsStateWithLifecycle()
     val track = player.current
     Column(modifier = modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-        NowPlayingTopBar(actions, track?.id?.let { trackWaveAction(it) })
+        val hasLyrics = track != null && (lyrics as? LyricsState.Ready)?.trackId == track.id
+        val directLyrics = actions.onOpenLyrics.takeIf { hasLyrics }
+        NowPlayingTopBar(actions.onCollapse, directLyrics) {
+            PlaybackMenu(
+                actions = if (hasLyrics) actions.copy(onOpenLyrics = null) else actions,
+                trackWave = track?.id?.let { trackWaveAction(it) },
+                volume = player.volume,
+                onVolume = graph.playbackController::setVolume,
+            )
+        }
         if (track == null) {
             HintText(stringResource(R.string.nothing_playing))
             return@Column
         }
         Spacer(Modifier.height(YDimens.Grid * 2))
         Spacer(Modifier.size(layout.coverSize))
-        Spacer(Modifier.height(YDimens.Grid * 2))
+        Spacer(Modifier.height(YDimens.Grid * 4))
         TitleRow(
             info = TitleInfo(track, libertyBadge = rememberLibertyBadge(track.id), isLiked = track.id in likes.ids),
             actions = TitleActions(
@@ -106,9 +120,8 @@ fun NowPlayingScreen(
         // Перемотка и кнопки прижаты к низу экрана, обложка и название остаются сверху.
         Spacer(Modifier.weight(1f))
         ProgressBlock(track, graph.playbackController)
-        Spacer(Modifier.height(YDimens.Grid * 2))
+        Spacer(Modifier.height(YDimens.Grid * 3))
         Controls(player, graph.playbackController)
-        VolumeBlock(player.volume, graph.playbackController::setVolume)
         Spacer(Modifier.height(YDimens.NowPlayingBottomGap))
     }
 }
@@ -124,33 +137,60 @@ private fun Modifier.titleFlight(layout: SheetLayout, progress: () -> Float): Mo
     }
 
 @Composable
-private fun NowPlayingTopBar(actions: SPlayerActions, waveAction: STrackWaveAction?) {
-    Row(
-        modifier = Modifier.fillMaxWidth().height(YDimens.TopBarHeight).padding(horizontal = YDimens.Grid),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        PlainIconButton(R.drawable.ic_chevron_down, stringResource(R.string.cd_collapse), actions.onCollapse, tint = YColors.InkSecondary)
+private fun NowPlayingTopBar(onCollapse: () -> Unit, onOpenLyrics: (() -> Unit)?, more: @Composable () -> Unit) {
+    val titleInset = YDimens.IconButton * if (onOpenLyrics == null) 1 else 2
+    Box(Modifier.fillMaxWidth().height(YDimens.TopBarHeight).padding(horizontal = YDimens.Grid)) {
         Text(
             stringResource(R.string.now_playing),
             style = YType.TopBarTitle,
+            textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = titleInset),
         )
-        waveAction?.let { selected ->
-            PlainIconButton(
-                R.drawable.ic_wave,
-                stringResource(R.string.cd_track_wave),
-                selected.onToggle,
-                tint = if (selected.isArmed) YColors.Ink else YColors.InkSecondary,
-                modifier = if (selected.isArmed) Modifier.background(YColors.Selected, YShape.RowCard) else Modifier,
-            )
+        PlainIconButton(R.drawable.ic_chevron_down, stringResource(R.string.cd_collapse), onCollapse, modifier = Modifier.align(Alignment.CenterStart))
+        Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) {
+            more()
+            onOpenLyrics?.let { PlainIconButton(R.drawable.ic_lyrics, stringResource(R.string.cd_lyrics), it) }
         }
-        actions.onOpenLyrics?.let { onLyrics ->
-            PlainIconButton(R.drawable.ic_lyrics, stringResource(R.string.cd_lyrics), onLyrics, tint = YColors.InkSecondary)
-        }
-        PlainIconButton(R.drawable.ic_queue, stringResource(R.string.cd_queue), actions.onOpenQueue, tint = YColors.InkSecondary)
     }
+}
+
+@Composable
+private fun PlaybackMenu(actions: SPlayerActions, trackWave: STrackWaveAction?, volume: Float, onVolume: (Float) -> Unit) {
+    var isOpen by remember { mutableStateOf(false) }
+    Box {
+        PlainIconButton(R.drawable.ic_more, stringResource(R.string.cd_more), onClick = { isOpen = true })
+        DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
+            MenuAction(R.drawable.ic_queue, R.string.cd_queue) {
+                isOpen = false
+                actions.onOpenQueue()
+            }
+            actions.onOpenLyrics?.let { openLyrics ->
+                MenuAction(R.drawable.ic_lyrics, R.string.cd_lyrics) {
+                    isOpen = false
+                    openLyrics()
+                }
+            }
+            trackWave?.let { wave ->
+                val label = if (wave.isArmed) R.string.cd_track_wave_cancel else R.string.cd_track_wave
+                MenuAction(R.drawable.ic_wave, label) {
+                    isOpen = false
+                    wave.onToggle()
+                }
+            }
+            VolumeBlock(volume, onVolume)
+        }
+    }
+}
+
+@Composable
+private fun MenuAction(icon: Int, label: Int, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(stringResource(label)) },
+        leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
+        onClick = onClick,
+    )
 }
 
 private data class STrackWaveAction(val isArmed: Boolean, val onToggle: () -> Unit)
@@ -171,11 +211,12 @@ private data class TitleActions(val onLike: () -> Unit, val onOpenAlbum: () -> U
 private fun TitleRow(info: TitleInfo, actions: TitleActions, modifier: Modifier) {
     val track = info.track
     Row(
-        modifier = modifier.fillMaxWidth().padding(horizontal = YDimens.ScreenPadding),
+        modifier = modifier.fillMaxWidth().padding(horizontal = YDimens.Grid * 2),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        LikeButton(isLiked = info.isLiked, onClick = actions.onLike)
         val hasAlbum = track.albumId.isNotBlank()
-        Column(Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 track.title, style = YType.TrackTitleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = if (hasAlbum) Modifier.clickable(onClick = actions.onOpenAlbum) else Modifier,
@@ -193,9 +234,10 @@ private fun TitleRow(info: TitleInfo, actions: TitleActions, modifier: Modifier)
                 )
             }
         }
-        LikeButton(isLiked = info.isLiked, onClick = actions.onLike)
         if (hasAlbum) {
             PlainIconButton(R.drawable.ic_album, stringResource(R.string.cd_open_album), actions.onOpenAlbum, tint = YColors.InkTertiary)
+        } else {
+            Spacer(Modifier.size(YDimens.IconButton))
         }
     }
 }
@@ -203,25 +245,16 @@ private fun TitleRow(info: TitleInfo, actions: TitleActions, modifier: Modifier)
 @Composable
 private fun ProgressBlock(track: NowPlayingTrack, controller: PlaybackController) {
     val player by controller.state.collectAsStateWithLifecycle()
-    var heldFraction by remember(track.id) { mutableStateOf<Float?>(null) }
     val duration = player.durationMs.takeIf { it > 0L } ?: track.durationMs
-    val fraction = if (duration > 0L) (player.positionMs.toFloat() / duration).coerceIn(0f, 1f) else 0f
-    val displayedPosition = heldFraction?.let { (it * duration).toLong() } ?: player.positionMs
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = YDimens.ScreenPadding)) {
-        val accent = LocalAccentColor.current
-        Slider(
-            value = heldFraction ?: fraction,
-            onValueChange = { heldFraction = it },
-            onValueChangeFinished = {
-                heldFraction?.let { controller.seekTo((it * duration).toLong()) }
-                heldFraction = null
-            },
-            enabled = duration > 0L,
-            colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent, inactiveTrackColor = YColors.Edge),
-            modifier = Modifier.fillMaxWidth().height(40.dp),
+        WaveformSlider(
+            seed = track.id,
+            positionMs = player.positionMs,
+            durationMs = duration,
+            onSeek = controller::seekTo,
         )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(TimeFormat.minutesSeconds(displayedPosition), style = YType.Meta)
+            Text(TimeFormat.minutesSeconds(player.positionMs), style = YType.Meta)
             Text(TimeFormat.minutesSeconds(duration), style = YType.Meta)
         }
     }
@@ -257,7 +290,7 @@ private fun Controls(player: PlayerUiState, controller: PlaybackController) {
 private fun VolumeBlock(volume: Float, onVolume: (Float) -> Unit) {
     val label = stringResource(R.string.cd_player_volume)
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = YDimens.ScreenPadding),
+        modifier = Modifier.padding(horizontal = YDimens.Grid * 2),
         horizontalArrangement = Arrangement.spacedBy(YDimens.Grid, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -265,7 +298,7 @@ private fun VolumeBlock(volume: Float, onVolume: (Float) -> Unit) {
         Slider(
             value = volume,
             onValueChange = onVolume,
-            colors = SliderDefaults.colors(thumbColor = YColors.InkSecondary, activeTrackColor = YColors.InkSecondary, inactiveTrackColor = YColors.Edge),
+            colors = SliderDefaults.colors(thumbColor = LocalAccentColor.current, activeTrackColor = LocalAccentColor.current, inactiveTrackColor = YColors.Placeholder),
             modifier = Modifier.widthIn(max = 140.dp).height(36.dp).semantics { contentDescription = label },
         )
     }

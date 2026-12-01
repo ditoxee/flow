@@ -42,7 +42,7 @@ object YColors {
     /** Фон плавающей панели. */
     val Glass: Color @Composable @ReadOnlyComposable get() = LocalYPalette.current.glass
 
-    /** Обводка контрола на поверхности графита. */
+    /** Обводка отделяет границу контрола от поверхности темы. */
     val Edge: Color @Composable @ReadOnlyComposable get() = LocalYPalette.current.edge
 
     /** Подложка выбранной вкладки или строки. */

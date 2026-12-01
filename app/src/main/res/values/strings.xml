@@ -20,16 +20,12 @@
     </plurals>
 
     <string name="login_title">Sign in to Yandex Music</string>
-    <string name="login_token_toggle">Sign in with a token</string>
-    <string name="login_device_button">Sign in with Yandex</string>
-    <string name="login_device_not_configured">To sign in with a code, import your Yandex Music settings from Settings first.</string>
+    <string name="login_device_button">Get a code</string>
+    <string name="login_device_not_configured">Import your Yandex Music configuration to get a device code.</string>
     <string name="login_device_instructions">Open %1$s and enter the code:</string>
     <string name="login_device_open">Open the page</string>
     <string name="login_device_waiting">Waiting for confirmation…</string>
     <string name="login_device_cancel">Cancel</string>
-    <string name="login_hint">OAuth token or link with access_token</string>
-    <string name="login_button">Sign in</string>
-    <string name="login_error_invalid_token">This does not look like a token or a link with access_token.</string>
     <string name="login_error_failed">Could not sign in: %1$s</string>
 
     <string name="search_hint">Tracks</string>
@@ -91,6 +87,7 @@
     <string name="cd_liberty_playing">Playing the uncensored original</string>
     <string name="library_import_result">Imported %1$d, skipped %2$d</string>
     <string name="cd_track_wave">My Wave from this track</string>
+    <string name="cd_track_wave_cancel">Cancel My Wave from this track</string>
     <string name="cd_liberty_failed">Original version failed, using the service stream</string>
     <string name="cd_cover">Cover</string>
 

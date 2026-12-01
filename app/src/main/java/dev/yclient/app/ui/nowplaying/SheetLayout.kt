@@ -2,7 +2,6 @@ package dev.yclient.app.ui.nowplaying
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import dev.yclient.app.ui.theme.YDimens
 
 /**
@@ -27,18 +26,15 @@ data class SheetLayout(
         /** Примерный верх названия в мини-плеере: от него стартует перелёт заголовка. */
         val MiniTitleTop: Dp = YDimens.Grid * 2
 
-        /** Раскладка ограничивает размер обложки на коротких и широких экранах. */
-        fun of(width: Dp, height: Dp, statusBarTop: Dp): SheetLayout {
-            val verticalReserve = 314.dp
-            val minimumCover = 48.dp
-            val maximumCover = 416.dp
-            val cover = minOf(width * YDimens.NOW_PLAYING_COVER_FRACTION, maximumCover, (height - statusBarTop - verticalReserve).coerceAtLeast(minimumCover))
+        /** Раскладка для экрана шириной [width] с отступом статус-бара [statusBarTop]. */
+        fun of(width: Dp, statusBarTop: Dp): SheetLayout {
+            val cover = width * YDimens.NOW_PLAYING_COVER_FRACTION
             val coverTop = statusBarTop + YDimens.TopBarHeight + YDimens.Grid * 2
             return SheetLayout(
                 coverSize = cover,
                 coverLeft = (width - cover) / 2,
                 coverTop = coverTop,
-                titleTop = coverTop + cover + YDimens.Grid * 2,
+                titleTop = coverTop + cover + YDimens.Grid * 4,
             )
         }
     }

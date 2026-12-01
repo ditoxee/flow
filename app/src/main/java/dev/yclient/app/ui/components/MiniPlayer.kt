@@ -2,7 +2,6 @@ package dev.yclient.app.ui.components
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +25,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import dev.yclient.app.R
 import dev.yclient.app.playback.engine.NowPlayingTrack
 import dev.yclient.app.ui.theme.LocalAccentColor
@@ -55,14 +53,12 @@ fun MiniPlayer(
     modifier: Modifier = Modifier,
 ) {
     val accent = LocalAccentColor.current
-    val edge = YColors.Edge
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
                 .height(YDimens.MiniPlayerHeight)
                 .padding(horizontal = YDimens.BarMargin)
-                .border(1.dp, edge, YShape.Panel)
                 .drawBehind {
                     val height = YDimens.MiniProgressHeight.toPx()
                     val top = size.height - height
@@ -95,20 +91,19 @@ private fun MiniPlayButton(isPlaying: Boolean, onClick: () -> Unit) {
     Box(
         modifier =
             Modifier
-                .size(YDimens.IconButton)
+                .size(YDimens.MiniPlayButton)
                 .clip(YShape.Circle)
-                .clickable(role = Role.Button, onClick = onClick),
+                .clickable(role = Role.Button, onClick = onClick)
+                .background(LocalAccentColor.current),
         contentAlignment = Alignment.Center,
     ) {
-        Box(modifier = Modifier.size(YDimens.MiniPlayButton).background(LocalAccentColor.current, YShape.Circle), contentAlignment = Alignment.Center) {
-            Crossfade(targetState = isPlaying, animationSpec = YMotion.quick(), label = "miniPlay") { playing ->
-                Icon(
-                    painter = painterResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play),
-                    contentDescription = stringResource(if (playing) R.string.cd_pause else R.string.cd_play),
-                    tint = YColors.OnAccent,
-                    modifier = Modifier.size(YDimens.PillIcon),
-                )
-            }
+        Crossfade(targetState = isPlaying, animationSpec = YMotion.quick(), label = "miniPlay") { playing ->
+            Icon(
+                painter = painterResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play),
+                contentDescription = stringResource(if (playing) R.string.cd_pause else R.string.cd_play),
+                tint = YColors.OnAccent,
+                modifier = Modifier.size(YDimens.PillIcon),
+            )
         }
     }
 }

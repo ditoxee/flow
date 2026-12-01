@@ -6,6 +6,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import okhttp3.FormBody
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
@@ -18,7 +19,7 @@ data class DeviceCode(
     val deadlineMs: Long,
 )
 
-/** OAuth-клиент для входа по коду; значения берутся из local.properties, в код не попадают. */
+/** Параметры OAuth-клиента для входа по коду. */
 data class DeviceAuthConfig(val clientId: String, val clientSecret: String) {
     /** Оба значения заданы: вход по коду возможен. */
     val isComplete: Boolean get() = clientId.isNotBlank() && clientSecret.isNotBlank()
@@ -40,14 +41,14 @@ class DeviceAuth(
     /** Запрашивает код у Яндекса. */
     suspend fun requestCode(deviceName: String): DeviceCode {
         val (status, response) =
-            post(DEVICE_CODE_PATH, listOf("client_id" to config.clientId, "device_name" to "YClient ($deviceName)"))
+            post(DEVICE_CODE_PATH, listOf("client_id" to config.clientId, "device_name" to "Glow ($deviceName)"))
         if (status >= HTTP_ERROR) throw oauthError(status, DEVICE_CODE_PATH, response)
         val deviceCode = response.string("device_code")
         val userCode = response.string("user_code")
         if (deviceCode.isEmpty() || userCode.isEmpty()) {
             throw YandexApiException("POST", DEVICE_CODE_PATH, status, "no device_code or user_code in reply")
         }
-        val verificationUrl = response.string("verification_url").takeIf { it.startsWith("https://") } ?: DEFAULT_VERIFICATION_URL
+        val verificationUrl = verificationAddress(response.string("verification_url"))
         val intervalSeconds = maxOf(1, response.int("interval", DEFAULT_INTERVAL_SECONDS))
         val expiresInSeconds = response.int("expires_in", DEFAULT_EXPIRES_IN_SECONDS)
         return DeviceCode(
@@ -109,16 +110,26 @@ class DeviceAuth(
         return YandexApiException("POST", path, status, description.ifEmpty { fallback })
     }
 
-    private companion object {
-        const val OAUTH_BASE_URL = "https://oauth.yandex.ru"
-        const val DEVICE_CODE_PATH = "/device/code"
-        const val TOKEN_PATH = "/token"
-        const val DEFAULT_VERIFICATION_URL = "https://ya.ru/device"
-        const val DEFAULT_INTERVAL_SECONDS = 5
-        const val DEFAULT_EXPIRES_IN_SECONDS = 300
-        const val HTTP_ERROR = 400
-        const val MILLIS_IN_SECOND = 1_000L
+    companion object {
+        /** Возвращает HTTPS-адрес Яндекса для подтверждения входа. */
+        internal fun verificationAddress(text: String): String {
+            val address = text.toHttpUrlOrNull() ?: return DEFAULT_VERIFICATION_URL
+            val isAllowed = address.isHttps && address.port == HTTPS_PORT && address.host in VERIFICATION_HOSTS &&
+                address.username.isEmpty() && address.password.isEmpty()
+            return if (isAllowed) address.toString() else DEFAULT_VERIFICATION_URL
+        }
+
+        private const val HTTPS_PORT = 443
+        private val VERIFICATION_HOSTS = setOf("ya.ru", "yandex.ru", "passport.yandex.ru", "oauth.yandex.ru", "oauth.yandex.com")
+        private const val OAUTH_BASE_URL = "https://oauth.yandex.ru"
+        private const val DEVICE_CODE_PATH = "/device/code"
+        private const val TOKEN_PATH = "/token"
+        private const val DEFAULT_VERIFICATION_URL = "https://ya.ru/device"
+        private const val DEFAULT_INTERVAL_SECONDS = 5
+        private const val DEFAULT_EXPIRES_IN_SECONDS = 300
+        private const val HTTP_ERROR = 400
+        private const val MILLIS_IN_SECOND = 1_000L
         // Яндекс просит увеличить интервал опроса при ошибке slow_down.
-        const val SLOW_DOWN_STEP_MS = 2_000L
+        private const val SLOW_DOWN_STEP_MS = 2_000L
     }
 }

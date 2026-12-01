@@ -1,6 +1,7 @@
 package dev.yclient.app.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -17,32 +18,33 @@ class YPaletteTest {
     }
 
     @Test
-    fun darkThemeKeepsGraphiteBackgroundWhenArtworkAccentChanges() {
+    fun darkThemeUsesArtworkAccentForItsSurface() {
         val dark = YPalette.dark(coverAccent)
-        assertEquals(Color(0xFF181A1F), dark.surface)
-        assertEquals(Color(0xFF23262D), dark.placeholder)
-        assertEquals(coverAccent, dark.accent)
-        assertEquals(YPalette.WHITE, dark.onAccent)
+        assertEquals(coverAccent, dark.surface)
+        assertEquals(YPalette.WHITE.copy(alpha = 0.10f), dark.placeholder)
+        assertEquals(YPalette.WHITE, dark.accent)
+        assertEquals(coverAccent, dark.onAccent)
     }
 
     @Test
-    fun darkThemeDefaultsToSilverControls() {
+    fun darkThemeDefaultsToInkSurfaceAndWhiteControls() {
         val dark = YPalette.of(isDark = true)
-        assertEquals(Color(0xFF181A1F), dark.surface)
-        assertEquals(Color(0xFFE4E7EC), dark.accent)
+        assertEquals(YPalette.INK, dark.surface)
+        assertEquals(YPalette.WHITE, dark.accent)
     }
 
     @Test
-    fun darkTextColorsMatchGlowGraphite() {
+    fun darkThemeUsesOriginalInkOpacities() {
         val dark = YPalette.dark()
-        assertEquals(Color(0xFFF0F1F4), dark.ink)
-        assertEquals(Color(0xFFB2B5C0), dark.inkSecondary)
-        assertEquals(Color(0xFF9599A6), dark.inkTertiary)
+        assertEquals(YPalette.WHITE, dark.ink)
+        assertEquals(YPalette.WHITE.copy(alpha = 0.72f), dark.inkSecondary)
+        assertEquals(YPalette.WHITE.copy(alpha = 0.45f), dark.inkTertiary)
     }
 
     @Test
-    fun floatingDarkControlsUseSolidGraphite() {
-        val dark = YPalette.dark()
-        assertEquals(Color(0xFF23262D), dark.glass)
+    fun darkGlassIsTranslucentAndFollowsTheSurface() {
+        val dark = YPalette.dark(coverAccent)
+        val expected = lerp(coverAccent, YPalette.WHITE, 0.08f).copy(alpha = YPalette.GLASS_ALPHA)
+        assertEquals(expected, dark.glass)
     }
 }

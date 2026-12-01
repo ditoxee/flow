@@ -68,7 +68,7 @@ fun PlayerSheet(state: PlayerSheetState, collapsedBottom: Dp, actions: SPlayerAc
     PlayerAccent(state)
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val geometry = remember(maxHeight, collapsedBottom, density) { SheetGeometry.of(density, maxHeight, collapsedBottom) }
-        val layout = remember(maxWidth, maxHeight, statusBarTop) { SheetLayout.of(maxWidth, maxHeight, statusBarTop) }
+        val layout = remember(maxWidth, statusBarTop) { SheetLayout.of(maxWidth, statusBarTop) }
         SideEffect { state.dragRangePx = geometry.collapsedTopPx }
         Box(
             modifier =

@@ -4,7 +4,6 @@ import android.os.Build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.yclient.app.data.auth.SessionManager
-import dev.yclient.app.data.auth.TokenNormalizer
 import dev.yclient.app.data.yandex.DeviceAuth
 import java.io.IOException
 import java.security.GeneralSecurityException
@@ -15,10 +14,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** Вход по коду устройства и ручной вход токеном. */
+/** Вход по коду устройства. */
 class LoginViewModel(
     private val session: SessionManager,
-    private val deviceAuth: DeviceAuth,
+    private val createDeviceAuth: () -> DeviceAuth,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(LoginUiState())
     private var deviceJob: Job? = null
@@ -26,30 +25,9 @@ class LoginViewModel(
     /** Состояние экрана. */
     val state: StateFlow<LoginUiState> = mutableState.asStateFlow()
 
-    /** Вход по коду доступен (client id и secret заданы в local.properties). */
-    val isDeviceLoginAvailable: Boolean get() = deviceAuth.isConfigured
-
-    fun onTokenInputChange(text: String) {
-        mutableState.update { it.copy(tokenInput = text, error = null) }
-    }
-
-    /** Показывает или прячет поле ручного входа. */
-    fun toggleTokenInput() {
-        mutableState.update { it.copy(isTokenInputVisible = !it.isTokenInputVisible, error = null) }
-    }
-
-    /** Нормализует вставленный текст и проверяет токен на сервере. */
-    fun submitToken() {
-        val token = TokenNormalizer.normalize(mutableState.value.tokenInput)
-        if (token == null) {
-            mutableState.update { it.copy(error = LoginError.InvalidToken) }
-            return
-        }
-        launchSignIn { session.signIn(token) }
-    }
-
     /** Запрашивает код, показывает его и ждёт подтверждения, затем входит. */
     fun startDeviceLogin() {
+        val deviceAuth = createDeviceAuth()
         if (!deviceAuth.isConfigured || deviceJob?.isActive == true) return
         deviceJob =
             launchSignIn {
@@ -71,7 +49,7 @@ class LoginViewModel(
         return viewModelScope.launch {
             try {
                 block()
-                mutableState.update { it.copy(isBusy = false, deviceCode = null, tokenInput = "") }
+                mutableState.update { it.copy(isBusy = false, deviceCode = null) }
             } catch (failed: IOException) {
                 showFailure(failed.message ?: failed.javaClass.simpleName)
             } catch (keystore: GeneralSecurityException) {
@@ -82,6 +60,6 @@ class LoginViewModel(
     }
 
     private fun showFailure(detail: String) {
-        mutableState.update { it.copy(isBusy = false, deviceCode = null, error = LoginError.Failed(detail)) }
+        mutableState.update { it.copy(isBusy = false, deviceCode = null, error = detail) }
     }
 }

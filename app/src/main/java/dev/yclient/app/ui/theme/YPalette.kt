@@ -2,10 +2,10 @@ package dev.yclient.app.ui.theme
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.lerp
 
 /**
- * Набор цветов Glow. Цвет обложки влияет только на акцентные элементы.
+ * Палитра YClient. В тёмной теме акцент обложки окрашивает и поверхность.
  *
  * @property accent основная кнопка, сыгранная волна, активная вкладка, закрашенное сердце.
  * @property onAccent контент поверх [accent].
@@ -43,21 +43,16 @@ data class YPalette(
         /** Тень отделяет плавающий блок от следующего слоя. */
         private val DARK_SHADOW = Color(0x59000000)
 
-        /** Графитовые поверхности соответствуют палитре приложения для компьютера. */
-        private val GRAPHITE = Color(0xFF181A1F)
-        private val CONTROL = Color(0xFF23262D)
-        private val EDGE = Color(0xFF383C45)
-        private val SELECTED = Color(0xFF353943)
-        private val PRIMARY = Color(0xFFF0F1F4)
-        private val SECONDARY = Color(0xFFB2B5C0)
-        private val MUTED = Color(0xFF9599A6)
-        private val SILVER = Color(0xFFE4E7EC)
-
         /** Непрозрачность «стекла» панели: контент под ней угадывается, подписи читаются. */
         const val GLASS_ALPHA = 0.85f
 
-        /** Точка смены светлого текста на тёмный по контрасту с цветом обложки. */
-        private const val CONTRAST_PIVOT = 0.21f
+        /** Белые чернила метаданных остаются мягче заголовков. */
+        private const val DARK_SECONDARY_ALPHA = 0.72f
+        private const val DARK_TERTIARY_ALPHA = 0.45f
+
+        /** Подложки и стекло слегка отличаются от основного фона. */
+        private const val DARK_PLACEHOLDER_ALPHA = 0.10f
+        private const val DARK_GLASS_LIFT = 0.08f
 
         /** Светлая тема с акцентом [accent] (чёрный или цвет обложки). */
         fun light(accent: Color = INK): YPalette =
@@ -75,23 +70,21 @@ data class YPalette(
                 selected = PLACEHOLDER,
             )
 
-        /** Тёмная тема с графитовым фоном и серебристым акцентом по умолчанию. */
-        fun dark(accent: Color = INK): YPalette {
-            val controlAccent = if (accent == INK) SILVER else accent
-            return YPalette(
-                ink = PRIMARY,
-                inkSecondary = SECONDARY,
-                inkTertiary = MUTED,
-                surface = GRAPHITE,
+        /** Тёмная тема с фирменным фоном или цветом текущей обложки. */
+        fun dark(accent: Color = INK): YPalette =
+            YPalette(
+                ink = WHITE,
+                inkSecondary = WHITE.copy(alpha = DARK_SECONDARY_ALPHA),
+                inkTertiary = WHITE.copy(alpha = DARK_TERTIARY_ALPHA),
+                surface = accent,
                 shadow = DARK_SHADOW,
-                placeholder = CONTROL,
-                accent = controlAccent,
-                onAccent = if (controlAccent.luminance() > CONTRAST_PIVOT) GRAPHITE else WHITE,
-                glass = CONTROL,
-                edge = EDGE,
-                selected = SELECTED,
+                placeholder = WHITE.copy(alpha = DARK_PLACEHOLDER_ALPHA),
+                accent = WHITE,
+                onAccent = accent,
+                glass = lerp(accent, WHITE, DARK_GLASS_LIFT).copy(alpha = GLASS_ALPHA),
+                edge = WHITE.copy(alpha = DARK_TERTIARY_ALPHA),
+                selected = WHITE.copy(alpha = DARK_PLACEHOLDER_ALPHA),
             )
-        }
 
         /** Палитра для режима [isDark] с цветом акцентных элементов [accent]. */
         fun of(isDark: Boolean, accent: Color = INK): YPalette = if (isDark) dark(accent) else light(accent)

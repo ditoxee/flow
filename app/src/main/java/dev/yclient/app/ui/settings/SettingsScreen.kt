@@ -18,16 +18,10 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.yclient.app.R
 import dev.yclient.app.app.LocalAppGraph
@@ -35,11 +29,11 @@ import dev.yclient.app.data.auth.SessionState
 import dev.yclient.app.ui.common.LocalBottomInset
 import dev.yclient.app.ui.common.ScreenTitle
 import dev.yclient.app.ui.components.PlainIconButton
+import dev.yclient.app.ui.login.YandexConfigurationAction
 import dev.yclient.app.ui.theme.YColors
 import dev.yclient.app.ui.theme.YDimens
 import dev.yclient.app.ui.theme.YType
 import kotlinx.coroutines.launch
-import kotlin.coroutines.cancellation.CancellationException
 
 /** Настройки: Liberty, акцент из обложки, выход. Язык — системный. */
 @Composable
@@ -60,6 +54,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenAccount: () -> Unit) {
             PlainIconButton(R.drawable.ic_chevron_left, stringResource(R.string.cd_back), onBack)
             ScreenTitle(stringResource(R.string.settings_title))
         }
+        YandexAccountSettings(onOpenAccount)
         SettingSwitch(
             title = stringResource(R.string.settings_liberty_title),
             summary = stringResource(R.string.settings_liberty_summary),
@@ -78,35 +73,17 @@ fun SettingsScreen(onBack: () -> Unit, onOpenAccount: () -> Unit) {
         )
         Spacer(Modifier.height(YDimens.Grid * 2))
         UpdateSettings()
-        YandexAccountSettings(onOpenAccount)
     }
 }
 
 @Composable
 private fun YandexAccountSettings(onOpenAccount: () -> Unit) {
     val graph = LocalAppGraph.current
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val session by graph.session.state.collectAsStateWithLifecycle()
-    var message by remember { mutableStateOf<Int?>(null) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            message = try {
-                graph.yandexConfiguration.importFrom(context.contentResolver, uri)
-                R.string.yandex_config_ready
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                android.util.Log.w("Glow", "Импорт настроек: ${error.javaClass.simpleName}")
-                R.string.yandex_config_error
-            }
-        }
-    }
-    SettingAction(R.string.yandex_config_import) { picker.launch(arrayOf("*/*")) }
-    message?.let { Text(stringResource(it), style = YType.Meta, modifier = Modifier.padding(horizontal = YDimens.ScreenPadding)) }
     if (session is SessionState.SignedIn) {
         SettingAction(R.string.settings_logout) { scope.launch { graph.session.signOut() } }
+        Column(Modifier.padding(horizontal = YDimens.ScreenPadding)) { YandexConfigurationAction() }
     } else {
         SettingAction(R.string.yandex_account_connect, onOpenAccount)
     }

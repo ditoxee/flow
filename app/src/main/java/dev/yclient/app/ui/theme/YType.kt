@@ -39,10 +39,6 @@ object YType {
     val ScreenTitle: TextStyle
         @Composable @ReadOnlyComposable get() = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 25.sp, color = YColors.Ink)
 
-    /** Название Glow рядом с точечным знаком. */
-    val BrandTitle: TextStyle
-        @Composable @ReadOnlyComposable get() = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 23.sp, color = YColors.Ink)
-
     /** Название в строке списка. */
     val RowTitle: TextStyle
         @Composable @ReadOnlyComposable get() = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = YColors.Ink)
@@ -73,7 +69,7 @@ object YType {
 
     /** Подпись под заголовком волны. */
     val WaveSubtitle: TextStyle
-        @Composable @ReadOnlyComposable get() = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 14.sp, color = YColors.InkSecondary)
+        @Composable @ReadOnlyComposable get() = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 15.sp, color = YColors.InkSecondary)
 
     /** Заголовок секции (полка рекомендаций). */
     val SectionTitle: TextStyle

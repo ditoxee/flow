@@ -11,7 +11,11 @@ import java.io.IOException
 import java.io.StringWriter
 import java.util.Properties
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** Конфигурация подключения из собственного файла пользователя. */
@@ -37,15 +41,16 @@ class YandexConfiguration private constructor(
 /** Хранит файл настройки отдельно от сессии, чтобы выход сохранял параметры входа. */
 class YandexConfigurationStore(private val store: DataStore<Preferences>) {
     private val cipher = TokenCipher("glow.yandex.configuration")
+    private val mutex = Mutex()
+    private val configuration = MutableStateFlow(YandexConfiguration.parse(Properties()))
 
-    @Volatile
-    var current = YandexConfiguration.parse(Properties())
-        private set
+    val state = configuration.asStateFlow()
+    val current: YandexConfiguration get() = configuration.value
 
     /** Загружает настройки из приватного DataStore. */
-    suspend fun restore() {
-        val encrypted = store.data.first()[CONFIGURATION] ?: return
-        current = readConfiguration(cipher.decrypt(encrypted))
+    suspend fun restore() = mutex.withLock {
+        val encrypted = store.data.first()[CONFIGURATION] ?: return@withLock
+        configuration.value = YandexConfiguration.parse(readProperties(cipher.decrypt(encrypted)))
     }
 
     /** Импортирует ограниченный по размеру файл через системный выбор документа. */
@@ -67,13 +72,12 @@ class YandexConfigurationStore(private val store: DataStore<Preferences>) {
         val allowed = Properties().apply {
             CONFIGURATION_KEYS.forEach { key -> properties.getProperty(key)?.let { setProperty(key, it) } }
         }
-        val encrypted = cipher.encrypt(StringWriter().apply { allowed.store(this, null) }.toString())
-        store.edit { it[CONFIGURATION] = encrypted }
-        current = parsed
+        mutex.withLock {
+            val encrypted = cipher.encrypt(StringWriter().apply { allowed.store(this, null) }.toString())
+            store.edit { it[CONFIGURATION] = encrypted }
+            configuration.value = parsed
+        }
     }
-
-    private fun readConfiguration(contents: String): YandexConfiguration =
-        YandexConfiguration.parse(readProperties(contents))
 
     private fun readProperties(contents: String): Properties =
         Properties().apply { contents.removePrefix("\uFEFF").reader().use(::load) }
