@@ -1,9 +1,13 @@
 package dev.yclient.app.ui.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -11,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.yclient.app.R
 import dev.yclient.app.app.LocalAppGraph
@@ -21,6 +26,9 @@ import dev.yclient.app.ui.theme.YDimens
 
 /** Состояния значка оригинальной версии. */
 enum class ELibertyBadge { AVAILABLE, PLAYING, FAILED }
+
+/** Размер контрастной подложки, подтверждающей текущий источник. */
+private val PlayingBadgeSize = 24.dp
 
 /** Возвращает значок трека из индекса и состояния плеера. */
 @Composable
@@ -35,16 +43,29 @@ internal fun libertyBadgeFor(trackId: String, availableIds: Set<String>, playbac
     val id = TrackUri.baseTrackId(trackId)
     return when {
         playback.playingId == id -> ELibertyBadge.PLAYING
-        id !in availableIds -> null
         id in playback.failedIds -> ELibertyBadge.FAILED
-        else -> ELibertyBadge.AVAILABLE
+        id in availableIds -> ELibertyBadge.AVAILABLE
+        else -> null
     }
 }
 
 /** Рисует значок оригинала и добавляет описание для озвучивания. */
 @Composable
 fun LibertyBadge(state: ELibertyBadge, modifier: Modifier = Modifier) {
-    val tint = if (state == ELibertyBadge.PLAYING) YColors.Ink else YColors.InkSecondary
+    if (state == ELibertyBadge.PLAYING) {
+        Box(
+            modifier = modifier.size(PlayingBadgeSize).background(YColors.Ink, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            LibertyIcon(state, YColors.Surface, Modifier.size(YDimens.PillIcon))
+        }
+    } else {
+        LibertyIcon(state, YColors.InkSecondary, modifier.size(YDimens.IconSmall))
+    }
+}
+
+@Composable
+private fun LibertyIcon(state: ELibertyBadge, tint: Color, modifier: Modifier) {
     val description = when (state) {
         ELibertyBadge.AVAILABLE -> R.string.cd_liberty_badge
         ELibertyBadge.PLAYING -> R.string.cd_liberty_playing
@@ -54,7 +75,7 @@ fun LibertyBadge(state: ELibertyBadge, modifier: Modifier = Modifier) {
         painter = painterResource(R.drawable.ic_gem),
         contentDescription = stringResource(description),
         tint = tint,
-        modifier = modifier.size(YDimens.IconSmall).drawWithContent {
+        modifier = modifier.drawWithContent {
             drawContent()
             if (state == ELibertyBadge.FAILED) {
                 drawLine(

@@ -69,7 +69,10 @@ class PlaybackStreamResolver(
     }
 
     private fun localStream(request: StreamRequest): ResolvedStream? {
-        local.offline.fileFor(request.trackId)?.let { return ResolvedStream(it.toURI().toString(), StreamSource.OFFLINE) }
+        val downloaded = local.offline.streamFor(request.trackId)
+        val shouldSkipOriginal = request.forceOfficial || sources.hasOriginalFailed(request.trackId)
+        // При откате нельзя заново открыть тот же скачанный оригинал.
+        if (downloaded != null && !(downloaded.source == StreamSource.LIBERTY && shouldSkipOriginal)) return downloaded
         val cachedSource = cacheCandidates(request).firstOrNull { local.cached.isFullyCached(PlaybackCacheKeys.of(request.trackId, it)) }
         return cachedSource?.let { ResolvedStream(PlaybackCacheKeys.CACHE_URI_PREFIX + PlaybackCacheKeys.of(request.trackId, it), it) }
     }

@@ -3,6 +3,8 @@ package dev.yclient.app.data.offline
 import dev.yclient.app.core.domain.OfflineAudioFiles
 import dev.yclient.app.core.domain.LocalTrackId
 import dev.yclient.app.core.domain.OfflineStatus
+import dev.yclient.app.core.domain.ResolvedStream
+import dev.yclient.app.core.domain.StreamSource
 import dev.yclient.app.core.domain.Track
 import dev.yclient.app.core.domain.TrackStreams
 import dev.yclient.app.playback.resolver.TrackUri
@@ -68,9 +70,13 @@ class OfflineDownloads(
         }
     }
 
-    override fun fileFor(trackId: String): File? {
-        val name = store.tracks.value[TrackUri.baseTrackId(trackId)]?.offlineFileName ?: return null
-        return downloader.fileFor(name).takeIf { it.isFile }
+    /** Возвращает уже скачанный поток. У старых файлов источник мог быть неизвестен. */
+    override fun streamFor(trackId: String): ResolvedStream? {
+        val saved = store.tracks.value[TrackUri.baseTrackId(trackId)] ?: return null
+        val name = saved.offlineFileName ?: return null
+        val file = downloader.fileFor(name).takeIf { it.isFile } ?: return null
+        val source = if (saved.isOfflineOriginal) StreamSource.LIBERTY else StreamSource.OFFLINE
+        return ResolvedStream(file.toURI().toString(), source)
     }
 
     private fun start(track: Track) {
@@ -90,10 +96,15 @@ class OfflineDownloads(
     }
 
     private suspend fun download(track: Track) {
-        val fileName = downloader.download(streams.resolve(track.id), fileNameFor(track.id))
+        val stream = streams.resolve(track.id)
+        val fileName = downloader.download(stream, fileNameFor(track.id))
         try {
             store.update(track.id) { current ->
-                (current?.withMetadata(track) ?: SavedTrack.from(track)).copy(offlineFileName = fileName, downloadedAtMs = System.currentTimeMillis())
+                (current?.withMetadata(track) ?: SavedTrack.from(track)).copy(
+                    offlineFileName = fileName,
+                    downloadedAtMs = System.currentTimeMillis(),
+                    isOfflineOriginal = stream.source == StreamSource.LIBERTY,
+                )
             }
         } catch (failed: IOException) {
             // Файл без записи в библиотеке никто не найдёт и не удалит.
@@ -106,7 +117,7 @@ class OfflineDownloads(
         val fileName = store.tracks.value[trackId]?.offlineFileName ?: return
         scope.launch {
             runReporting(title = "") {
-                store.update(trackId) { it?.copy(offlineFileName = null, downloadedAtMs = 0L) }
+                store.update(trackId) { it?.copy(offlineFileName = null, downloadedAtMs = 0L, isOfflineOriginal = false) }
                 downloader.delete(fileName)
             }
         }

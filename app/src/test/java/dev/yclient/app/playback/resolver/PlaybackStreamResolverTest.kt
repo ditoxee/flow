@@ -50,9 +50,37 @@ class PlaybackStreamResolverTest {
     fun downloadedFileWinsWithoutNetwork() =
         runTest {
             val file = File.createTempFile("offline", ".audio").apply { deleteOnExit() }
-            val stream = resolver(PlaybackStreamResolver.LocalAudio({ file }, { false })).resolve(StreamRequest("123", forceOfficial = false))
+            val downloaded = ResolvedStream(file.toURI().toString(), StreamSource.OFFLINE)
+            val stream = resolver(PlaybackStreamResolver.LocalAudio({ downloaded }, { false })).resolve(StreamRequest("123", forceOfficial = false))
             assertEquals(StreamSource.OFFLINE, stream.source)
             assertTrue(stream.url.startsWith("file:"))
+            assertEquals(0, networkCalls)
+        }
+
+    @Test
+    fun downloadedOriginalKeepsItsSourceWhenOpened() =
+        runTest {
+            val registry = StreamSourceRegistry()
+            val downloaded = ResolvedStream("file:/123", StreamSource.LIBERTY)
+            val local = PlaybackStreamResolver.LocalAudio({ downloaded }, { false })
+
+            assertEquals(downloaded, resolver(local, registry).resolve(StreamRequest("123", forceOfficial = false)))
+            assertEquals(StreamSource.LIBERTY, registry.sourceOf("123"))
+            assertEquals(0, networkCalls)
+        }
+
+    @Test
+    fun failedDownloadedOriginalFallsBackToCachedOfficialStream() =
+        runTest {
+            val registry = StreamSourceRegistry()
+            registry.markOriginalFailed("123")
+            val downloaded = ResolvedStream("file:/123", StreamSource.LIBERTY)
+            val local = PlaybackStreamResolver.LocalAudio({ downloaded }, { key -> key == "123:OFFICIAL" })
+
+            val stream = resolver(local, registry).resolve(StreamRequest("123", forceOfficial = true))
+
+            assertEquals(StreamSource.OFFICIAL, stream.source)
+            assertNull(registry.originalPlayback.value.playingId)
             assertEquals(0, networkCalls)
         }
 

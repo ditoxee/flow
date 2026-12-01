@@ -221,22 +221,23 @@ private fun TitleRow(info: TitleInfo, actions: TitleActions, modifier: Modifier)
     ) {
         val hasAlbum = track.albumId.isNotBlank()
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                track.title, style = YType.TrackTitleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = if (hasAlbum) Modifier.clickable(onClick = actions.onOpenAlbum) else Modifier,
-            )
-            Spacer(Modifier.height(YDimens.Grid / 2))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                info.libertyBadge?.let {
-                    LibertyBadge(it)
-                    Spacer(Modifier.width(YDimens.Grid / 2))
-                }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(YDimens.Grid),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val titleModifier = Modifier.weight(1f, fill = false)
                 Text(
-                    track.artist, style = YType.ArtistLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = actions.onOpenArtist?.takeIf { track.artist.isNotBlank() }
-                        ?.let { Modifier.clickable(onClick = it) } ?: Modifier,
+                    track.title, style = YType.TrackTitleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = if (hasAlbum) titleModifier.clickable(onClick = actions.onOpenAlbum) else titleModifier,
                 )
+                info.libertyBadge?.let { LibertyBadge(it) }
             }
+            Spacer(Modifier.height(YDimens.Grid / 2))
+            Text(
+                track.artist, style = YType.ArtistLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = actions.onOpenArtist?.takeIf { track.artist.isNotBlank() }
+                    ?.let { Modifier.clickable(onClick = it) } ?: Modifier,
+            )
         }
         LikeButton(isLiked = info.isLiked, onClick = actions.onLike)
         if (hasAlbum) {

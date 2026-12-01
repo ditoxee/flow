@@ -1,9 +1,7 @@
 package dev.yclient.app.core.domain
 
-import java.io.File
-
 /** Скачанные треки на диске. */
 fun interface OfflineAudioFiles {
-    /** Готовый файл трека [trackId] или null, если трек не скачан. */
-    fun fileFor(trackId: String): File?
+    /** Локальный поток с подтверждённым источником или null, если трек не скачан. */
+    fun streamFor(trackId: String): ResolvedStream?
 }

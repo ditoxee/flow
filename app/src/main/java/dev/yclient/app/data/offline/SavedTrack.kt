@@ -10,6 +10,7 @@ import kotlinx.serialization.Serializable
  * @property likedAtMs время лайка для сортировки «новые первыми»; 0, если лайка нет.
  * @property offlineFileName имя скачанного файла в папке загрузок или null.
  * @property downloadedAtMs когда файл скачан: «Скачано» показывает новые первыми.
+ * @property isOfflineOriginal у скачанного файла подтверждён источник F_ckCensor.
  */
 @Serializable
 data class SavedTrack(
@@ -24,6 +25,7 @@ data class SavedTrack(
     val downloadedAtMs: Long = 0L,
     val albumTitle: String? = null,
     val importedContentUri: String? = null,
+    val isOfflineOriginal: Boolean = false,
 ) {
     val isLiked: Boolean get() = likedAtMs > 0L
 
