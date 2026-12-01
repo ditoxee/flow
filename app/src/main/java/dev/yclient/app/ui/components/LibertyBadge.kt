@@ -1,21 +1,12 @@
 package dev.yclient.app.ui.components
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.yclient.app.R
 import dev.yclient.app.app.LocalAppGraph
@@ -26,9 +17,6 @@ import dev.yclient.app.ui.theme.YDimens
 
 /** Состояния значка оригинальной версии. */
 enum class ELibertyBadge { AVAILABLE, PLAYING, FAILED }
-
-/** Размер контрастной подложки, подтверждающей текущий источник. */
-private val PlayingBadgeSize = 24.dp
 
 /** Возвращает значок трека из индекса и состояния плеера. */
 @Composable
@@ -51,41 +39,17 @@ internal fun libertyBadgeFor(trackId: String, availableIds: Set<String>, playbac
 
 /** Рисует значок оригинала и добавляет описание для озвучивания. */
 @Composable
-fun LibertyBadge(state: ELibertyBadge, modifier: Modifier = Modifier) {
-    if (state == ELibertyBadge.PLAYING) {
-        Box(
-            modifier = modifier.size(PlayingBadgeSize).background(YColors.Ink, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            LibertyIcon(state, YColors.Surface, Modifier.size(YDimens.PillIcon))
-        }
-    } else {
-        LibertyIcon(state, YColors.InkSecondary, modifier.size(YDimens.IconSmall))
-    }
-}
-
-@Composable
-private fun LibertyIcon(state: ELibertyBadge, tint: Color, modifier: Modifier) {
+fun LibertyBadge(state: ELibertyBadge) {
     val description = when (state) {
         ELibertyBadge.AVAILABLE -> R.string.cd_liberty_badge
         ELibertyBadge.PLAYING -> R.string.cd_liberty_playing
         ELibertyBadge.FAILED -> R.string.cd_liberty_failed
     }
+    val icon = if (state == ELibertyBadge.FAILED) R.drawable.ic_original_unavailable else R.drawable.ic_original
     Icon(
-        painter = painterResource(R.drawable.ic_gem),
+        painter = painterResource(icon),
         contentDescription = stringResource(description),
-        tint = tint,
-        modifier = modifier.drawWithContent {
-            drawContent()
-            if (state == ELibertyBadge.FAILED) {
-                drawLine(
-                    color = tint,
-                    start = Offset(size.width * .14f, size.height * .14f),
-                    end = Offset(size.width * .86f, size.height * .86f),
-                    strokeWidth = size.width * .12f,
-                    cap = StrokeCap.Round,
-                )
-            }
-        },
+        tint = if (state == ELibertyBadge.PLAYING) YColors.Ink else YColors.InkSecondary,
+        modifier = Modifier.size(YDimens.IconSmall),
     )
 }

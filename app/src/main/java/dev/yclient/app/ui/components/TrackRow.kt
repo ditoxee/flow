@@ -83,7 +83,7 @@ fun TrackRow(model: TrackRowModel, index: Int, actions: TrackRowActions) {
         if (model.showCover) RowCover(model) else RowLeading(model)
         Column(modifier = Modifier.weight(1f)) {
             val titleColor = if (model.isCurrent && model.showCover) LocalAccentColor.current else YColors.Ink
-            Text(model.track.title, style = YType.RowTitle, color = titleColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            TrackTitleWithOriginal(model.track.title, model.libertyBadge, YType.RowTitle.copy(color = titleColor))
             RowMeta(model)
         }
         OfflineSlot(model)
@@ -147,15 +147,9 @@ private fun RowLeading(model: TrackRowModel) {
 
 @Composable
 private fun RowMeta(model: TrackRowModel) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        model.libertyBadge?.let { badge ->
-            LibertyBadge(badge)
-            Spacer(Modifier.width(YDimens.Grid / 2))
-        }
-        val duration = model.track.durationMs
-        val meta = if (duration > 0) "${model.track.artistLine} • ${TimeFormat.minutesSeconds(duration)}" else model.track.artistLine
-        Text(meta, style = YType.Meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
+    val duration = model.track.durationMs
+    val meta = if (duration > 0) "${model.track.artistLine} • ${TimeFormat.minutesSeconds(duration)}" else model.track.artistLine
+    Text(meta, style = YType.Meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 // Скачанный трек — акцентная галочка, просто прослушанный целиком — бледная: оба сыграют без сети,

@@ -4,7 +4,6 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -72,13 +71,7 @@ fun MiniPlayer(
         Spacer(Modifier.size(YDimens.MiniCover))
         Spacer(Modifier.width(YDimens.Grid * 1.5f))
         Column(modifier = Modifier.weight(1f)) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(YDimens.Grid / 2),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(track.title, style = YType.RowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                state.libertyBadge?.let { LibertyBadge(it) }
-            }
+            TrackTitleWithOriginal(track.title, state.libertyBadge, YType.RowTitle)
             Text(track.artist, style = YType.Meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(YDimens.Grid))

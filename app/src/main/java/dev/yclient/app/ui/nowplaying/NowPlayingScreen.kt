@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -53,9 +52,9 @@ import dev.yclient.app.playback.engine.PlayerUiState
 import dev.yclient.app.playback.engine.RepeatSetting
 import dev.yclient.app.ui.common.HintText
 import dev.yclient.app.ui.components.ELibertyBadge
-import dev.yclient.app.ui.components.LibertyBadge
 import dev.yclient.app.ui.components.LikeButton
 import dev.yclient.app.ui.components.PlainIconButton
+import dev.yclient.app.ui.components.TrackTitleWithOriginal
 import dev.yclient.app.ui.components.WaveformSlider
 import dev.yclient.app.ui.components.rememberLibertyBadge
 import dev.yclient.app.ui.theme.LocalAccentColor
@@ -221,17 +220,12 @@ private fun TitleRow(info: TitleInfo, actions: TitleActions, modifier: Modifier)
     ) {
         val hasAlbum = track.albumId.isNotBlank()
         Column(modifier = Modifier.weight(1f)) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(YDimens.Grid),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val titleModifier = Modifier.weight(1f, fill = false)
-                Text(
-                    track.title, style = YType.TrackTitleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = if (hasAlbum) titleModifier.clickable(onClick = actions.onOpenAlbum) else titleModifier,
-                )
-                info.libertyBadge?.let { LibertyBadge(it) }
-            }
+            TrackTitleWithOriginal(
+                track.title,
+                info.libertyBadge,
+                YType.TrackTitleLarge,
+                titleModifier = if (hasAlbum) Modifier.clickable(onClick = actions.onOpenAlbum) else Modifier,
+            )
             Spacer(Modifier.height(YDimens.Grid / 2))
             Text(
                 track.artist, style = YType.ArtistLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
