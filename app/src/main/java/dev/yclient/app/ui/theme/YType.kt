@@ -25,7 +25,7 @@ object YType {
 
     /** Название трека на «Сейчас играет». */
     val TrackTitleLarge: TextStyle
-        @Composable @ReadOnlyComposable get() = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 23.sp, color = YColors.Ink)
+        @Composable @ReadOnlyComposable get() = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 23.sp, color = YColors.Ink)
 
     /** Исполнитель на «Сейчас играет». */
     val ArtistLarge: TextStyle
@@ -33,11 +33,11 @@ object YType {
 
     /** Название альбома. */
     val AlbumTitle: TextStyle
-        @Composable @ReadOnlyComposable get() = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 25.sp, color = YColors.Ink)
+        @Composable @ReadOnlyComposable get() = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 25.sp, color = YColors.Ink)
 
     /** Заголовок экрана-вкладки. */
     val ScreenTitle: TextStyle
-        @Composable @ReadOnlyComposable get() = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 25.sp, color = YColors.Ink)
+        @Composable @ReadOnlyComposable get() = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 25.sp, color = YColors.Ink)
 
     /** Название в строке списка. */
     val RowTitle: TextStyle
@@ -61,7 +61,7 @@ object YType {
 
     /** Подпись вкладки. */
     val TabLabel: TextStyle
-        @Composable @ReadOnlyComposable get() = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 11.sp)
+        @Composable @ReadOnlyComposable get() = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
 
     /** Заголовок карточки «Моя волна». */
     val WaveTitle: TextStyle

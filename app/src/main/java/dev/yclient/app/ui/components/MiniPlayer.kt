@@ -21,12 +21,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import dev.yclient.app.R
 import dev.yclient.app.playback.engine.NowPlayingTrack
 import dev.yclient.app.ui.theme.LocalAccentColor
@@ -52,20 +53,16 @@ fun MiniPlayer(
     modifier: Modifier = Modifier,
 ) {
     val accent = LocalAccentColor.current
-    val edge = YColors.Edge
+    val outline = YColors.FloatingOutline
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
                 .height(YDimens.MiniPlayerHeight)
                 .padding(horizontal = YDimens.BarMargin)
-                .border(1.dp, edge, YShape.Panel)
-                .drawBehind {
-                    val height = YDimens.MiniProgressHeight.toPx()
-                    val top = size.height - height
-                    drawRect(edge, topLeft = Offset(0f, top), size = Size(size.width, height))
-                    drawRect(accent, topLeft = Offset(0f, top), size = Size(size.width * progress().coerceIn(0f, 1f), height))
-                }.padding(start = YDimens.MiniPlayerPadding, end = YDimens.Grid),
+                .border(Dp.Hairline, outline, YShape.Panel)
+                .miniProgress(progress, accent, outline)
+                .padding(start = YDimens.MiniPlayerPadding, end = YDimens.Grid),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Spacer(Modifier.size(YDimens.MiniCover))
@@ -78,6 +75,22 @@ fun MiniPlayer(
         actions.onLyrics?.let { PlainIconButton(R.drawable.ic_lyrics, stringResource(R.string.cd_lyrics), it, tint = YColors.InkSecondary) }
         MiniPlayButton(isPlaying = state.isPlaying, onClick = actions.onPlayPause)
         PlainIconButton(R.drawable.ic_next, stringResource(R.string.cd_next), actions.onNext)
+    }
+}
+
+private fun Modifier.miniProgress(progress: () -> Float, accent: Color, rail: Color): Modifier = drawBehind {
+    val inset = YDimens.MiniProgressHorizontalInset.toPx()
+    val length = size.width - 2 * inset
+    if (length <= 0f) return@drawBehind
+
+    val strokeWidth = YDimens.MiniProgressHeight.toPx()
+    val height = size.height - YDimens.MiniProgressBottomInset.toPx() - strokeWidth / 2
+    val start = Offset(inset, height)
+    drawLine(rail, start, Offset(inset + length, height), strokeWidth, StrokeCap.Round)
+
+    val playedLength = length * progress().coerceIn(0f, 1f)
+    if (playedLength > 0f) {
+        drawLine(accent, start, Offset(inset + playedLength, height), strokeWidth, StrokeCap.Round)
     }
 }
 

@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -33,8 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.Dp
 import dev.yclient.app.app.MainTab
 import dev.yclient.app.ui.theme.LocalAccentColor
 import dev.yclient.app.ui.theme.YColors
@@ -42,12 +42,8 @@ import dev.yclient.app.ui.theme.YDimens
 import dev.yclient.app.ui.theme.YMotion
 import dev.yclient.app.ui.theme.YShape
 import dev.yclient.app.ui.theme.YType
-import dev.yclient.app.ui.theme.softShadow
 
-/** Кегль подписи выбранной вкладки. */
-private const val LABEL_SIZE_SP = 13
-
-/** Плавающая стеклянная панель. Только выбранная вкладка раскрывается в капсулу с подписью. */
+/** Плавающая навигация. Только выбранная вкладка раскрывается в капсулу с подписью. */
 @Composable
 fun BottomTabBar(selected: MainTab?, onSelect: (MainTab) -> Unit, modifier: Modifier = Modifier) {
     Row(
@@ -55,9 +51,9 @@ fun BottomTabBar(selected: MainTab?, onSelect: (MainTab) -> Unit, modifier: Modi
             modifier
                 .fillMaxWidth()
                 .height(YDimens.TabBarHeight)
-                .softShadow(YDimens.TabBarHeight / 2)
                 .clip(YShape.TabBar)
-                .background(YColors.Glass)
+                .background(YColors.SurfaceElevated)
+                .border(Dp.Hairline, YColors.FloatingOutline, YShape.TabBar)
                 .selectableGroup()
                 .padding(horizontal = YDimens.Grid),
         horizontalArrangement = Arrangement.SpaceEvenly,
@@ -95,7 +91,7 @@ private fun TabItem(tab: MainTab, isSelected: Boolean, onClick: () -> Unit) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.width(YDimens.Grid))
-                Text(label, style = YType.TabLabel.copy(fontSize = LABEL_SIZE_SP.sp, fontWeight = FontWeight.SemiBold), color = content, maxLines = 1)
+                Text(label, style = YType.TabLabel, color = content, maxLines = 1)
             }
         }
     }

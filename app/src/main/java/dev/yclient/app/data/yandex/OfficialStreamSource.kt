@@ -12,13 +12,13 @@ class OfficialStreamSource(
      * Подписанная ссылка на MP3 трека.
      *
      * @param trackId id трека; часть после «:» (id альбома) отбрасывается.
-     * @throws YandexApiException при ошибке сети, ответа или отсутствии соли.
+     * @throws java.io.IOException при ошибке сети, ответа или отсутствии параметров.
      */
     override suspend fun resolve(trackId: String): String {
         val id = trackId.substringBefore(':')
         require(id.isNotBlank()) { "trackId must not be blank" }
         val path = "/tracks/$id/download-info"
-        if (!signer.isConfigured) throw YandexApiException("GET", path, null, "yclient.yandexSignSalt is not set")
+        if (!signer.isConfigured) throw YandexStreamUnconfiguredException()
         val variant =
             DownloadVariants.pickBest(DownloadVariants.parse(api.getResult(path)))
                 ?: throw YandexApiException("GET", path, null, "no mp3 variant")

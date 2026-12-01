@@ -100,8 +100,8 @@ object YDimens {
     /** Отступ плавающей панели от краёв экрана. */
     val BarMargin = 12.dp
 
-    /** Радиус карточки мини-плеера. */
-    val PanelRadius = 22.dp
+    /** Радиус полностью скругляет торцы мини-плеера. */
+    val PanelRadius = MiniPlayerHeight / 2
 
     /** Зазор между карточкой мини-плеера и панелью вкладок: два отдельных плавающих блока. */
     val PanelGap = 8.dp
@@ -111,6 +111,12 @@ object YDimens {
 
     /** Высота полоски прогресса внизу мини-плеера. */
     val MiniProgressHeight = 2.dp
+
+    /** Полоска начинается после закруглённого края капсулы. */
+    val MiniProgressHorizontalInset = 24.dp
+
+    /** Зазор между полоской и рамкой мини-плеера. */
+    val MiniProgressBottomInset = 4.dp
 
     /** Высота капсулы вкладки внутри панели. */
     val TabPillHeight = 46.dp

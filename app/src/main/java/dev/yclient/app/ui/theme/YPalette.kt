@@ -2,7 +2,6 @@ package dev.yclient.app.ui.theme
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 
 /**
@@ -10,7 +9,6 @@ import androidx.compose.ui.graphics.luminance
  *
  * @property accent основная кнопка, сыгранная волна, активная вкладка, закрашенное сердце.
  * @property onAccent контент поверх [accent].
- * @property glass тонированное стекло плавающей навигации.
  */
 @Immutable
 data class YPalette(
@@ -22,7 +20,6 @@ data class YPalette(
     val placeholder: Color,
     val accent: Color,
     val onAccent: Color,
-    val glass: Color,
     val edge: Color,
     val selected: Color,
 ) {
@@ -36,16 +33,14 @@ data class YPalette(
         /** Белый макета. */
         val WHITE = Color(0xFFFFFFFF)
 
-        private val INK_SECONDARY = Color(0xFF6C7689)
+        /** Вторичный текст читается и на приподнятой подложке мини-плеера. */
+        private val INK_SECONDARY = Color(0xFF646E80)
         private val INK_TERTIARY = Color(0xFFA4AAB7)
         private val SHADOW = Color(0xFFE1E4EC)
         private val PLACEHOLDER = Color(0xFFF1F3F7)
 
         /** Тень отделяет плавающий блок от следующего слоя. */
         private val DARK_SHADOW = Color(0x59000000)
-
-        /** Непрозрачность «стекла» панели: контент под ней угадывается, подписи читаются. */
-        const val GLASS_ALPHA = 0.85f
 
         /** Основные цвета заимствованы из настольной палитры Glow. */
         private val GRAPHITE = Color(0xFF181A1F)
@@ -60,9 +55,6 @@ data class YPalette(
         /** Точка смены светлого текста на тёмный для контрастной кнопки. */
         private const val ACCENT_LUMINANCE_PIVOT = 0.21f
 
-        /** Стекло сохраняет прежнее тонирование плавающей навигации. */
-        private const val DARK_GLASS_LIFT = 0.08f
-
         /** Светлая тема с акцентом [accent] (чёрный или цвет обложки). */
         fun light(accent: Color = INK): YPalette =
             YPalette(
@@ -74,7 +66,6 @@ data class YPalette(
                 placeholder = PLACEHOLDER,
                 accent = accent,
                 onAccent = WHITE,
-                glass = WHITE.copy(alpha = GLASS_ALPHA),
                 edge = SHADOW,
                 selected = PLACEHOLDER,
             )
@@ -91,7 +82,6 @@ data class YPalette(
                 placeholder = CONTROL,
                 accent = controlAccent,
                 onAccent = if (controlAccent.luminance() > ACCENT_LUMINANCE_PIVOT) GRAPHITE else WHITE,
-                glass = lerp(accent, WHITE, DARK_GLASS_LIFT).copy(alpha = GLASS_ALPHA),
                 edge = EDGE,
                 selected = SELECTED,
             )

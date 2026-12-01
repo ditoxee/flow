@@ -24,7 +24,8 @@ object PlaybackDataSourceFactory {
             CacheDataSource.Factory()
                 .setCache(cache)
                 .setUpstreamDataSourceFactory(network)
-                .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+                // При переходе на подготовленный трек ждём закрытия записи вместо пропуска начала в кэше.
+                .setFlags(CacheDataSource.FLAG_BLOCK_ON_CACHE or CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
         return ResolvingDataSource.Factory(DefaultDataSource.Factory(context, cached), resolver)
     }
 }

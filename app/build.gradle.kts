@@ -15,8 +15,8 @@ android {
         applicationId = "dev.glow.music"
         minSdk = 26
         targetSdk = 36
-        versionCode = 205
-        versionName = "0.2.5"
+        versionCode = 206
+        versionName = "0.2.6"
 
         // Параметры добавляются только при сборке для владельца OAuth-клиента.
         for (name in listOf("YANDEX_CLIENT_ID", "YANDEX_CLIENT_SECRET", "YANDEX_SIGN_SALT", "YANDEX_LYRICS_SIGN_KEY")) {

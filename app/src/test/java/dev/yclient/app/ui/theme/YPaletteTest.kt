@@ -1,8 +1,10 @@
 package dev.yclient.app.ui.theme
 
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
+import dev.yclient.app.accent.ColorContrast
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class YPaletteTest {
@@ -21,7 +23,6 @@ class YPaletteTest {
     fun darkThemePreservesGraphiteSurfaceWithArtworkAccent() {
         val dark = YPalette.dark(coverAccent)
         assertEquals(Color(0xFF181A1F), dark.surface)
-        assertEquals(Color(0xFF23262D), dark.placeholder)
         assertEquals(coverAccent, dark.accent)
         assertEquals(YPalette.WHITE, dark.onAccent)
     }
@@ -42,9 +43,20 @@ class YPaletteTest {
     }
 
     @Test
-    fun floatingNavigationKeepsItsGlassTint() {
-        val dark = YPalette.dark(coverAccent)
-        val expected = lerp(coverAccent, YPalette.WHITE, 0.08f).copy(alpha = YPalette.GLASS_ALPHA)
-        assertEquals(expected, dark.glass)
+    fun floatingSurfaceUsesTheSameNeutralWithOrWithoutArtworkAccent() {
+        val darkSurface = Color(0xFF23262D)
+        val lightSurface = Color(0xFFF1F3F7)
+        assertEquals(darkSurface, YPalette.dark().placeholder)
+        assertEquals(darkSurface, YPalette.dark(coverAccent).placeholder)
+        assertEquals(lightSurface, YPalette.light().placeholder)
+        assertEquals(lightSurface, YPalette.light(coverAccent).placeholder)
+    }
+
+    @Test
+    fun secondaryTextRemainsReadableOnTheFloatingSurfaceInBothThemes() {
+        for (palette in listOf(YPalette.light(), YPalette.dark())) {
+            val contrast = ColorContrast.contrastRatio(palette.inkSecondary.toArgb(), palette.placeholder.toArgb())
+            assertTrue("Secondary text contrast on the floating surface is $contrast", contrast >= 4.5)
+        }
     }
 }

@@ -4,6 +4,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import dev.yclient.app.core.domain.LocalTrackId
 import dev.yclient.app.core.domain.StreamSource
+import dev.yclient.app.playback.engine.EPlaybackFailure
 import dev.yclient.app.playback.engine.MediaItemFactory
 import dev.yclient.app.playback.resolver.LibertyPolicy
 import dev.yclient.app.playback.resolver.StreamRequest
@@ -16,6 +17,7 @@ import dev.yclient.app.playback.resolver.TrackUri
 class PlaybackRecovery(
     private val sources: StreamSourceRegistry,
     private val invalidateStream: (String) -> Unit,
+    private val reportFailure: (EPlaybackFailure) -> Unit,
 ) : Player.Listener {
     private var hasRetriedStream = false
 
@@ -35,15 +37,18 @@ class PlaybackRecovery(
         val expectedDuration = MediaItemFactory.expectedDurationMs(item.mediaMetadata)
         val isReady = player.playbackState == Player.STATE_READY
         val isOriginalMismatch = isOriginal && isReady && LibertyPolicy.isDurationMismatch(expectedDuration, player.duration)
-        val hasPlayerError = events.contains(Player.EVENT_PLAYER_ERROR) && player.playbackState == Player.STATE_IDLE && player.playerError != null
-        if (isOriginal && (isOriginalMismatch || hasPlayerError)) {
+        val error = player.playerError?.takeIf { events.contains(Player.EVENT_PLAYER_ERROR) && player.playbackState == Player.STATE_IDLE }
+        val failure = error?.let(EPlaybackFailure::from)
+        // Потеря соединения временная, после неё оригинал должен оставаться доступен.
+        if (isOriginal && (isOriginalMismatch || failure != null && failure != EPlaybackFailure.NETWORK)) {
             fallBackToOfficial(player, item, request)
             return
         }
         sources.updatePlayingOriginal(request.trackId.takeIf { isOriginal && isReady })
-        if (hasPlayerError && source != StreamSource.OFFLINE && !LocalTrackId.isLocal(request.trackId) && player.playWhenReady) {
-            retry(player, request)
-        }
+        if (failure == null) return
+        val canReopenStream = source != StreamSource.OFFLINE && !LocalTrackId.isLocal(request.trackId) && player.playWhenReady
+        if (failure.canRetry && canReopenStream && retry(player, request)) return
+        reportFailure(failure)
     }
 
     private fun fallBackToOfficial(player: Player, item: MediaItem, request: StreamRequest) {
@@ -56,11 +61,12 @@ class PlaybackRecovery(
         player.prepare()
     }
 
-    private fun retry(player: Player, request: StreamRequest) {
-        if (hasRetriedStream) return
+    private fun retry(player: Player, request: StreamRequest): Boolean {
+        if (hasRetriedStream) return false
         hasRetriedStream = true
         invalidateStream(request.trackId)
         // Media3 публикует ошибку до перехода в IDLE, onEvents видит уже конечное состояние.
         player.prepare()
+        return true
     }
 }

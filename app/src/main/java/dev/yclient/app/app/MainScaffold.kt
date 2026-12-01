@@ -46,6 +46,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import dev.yclient.app.R
+import dev.yclient.app.playback.engine.EPlaybackFailure
 import dev.yclient.app.playback.engine.NowPlayingTrack
 import dev.yclient.app.ui.common.LocalBottomInset
 import dev.yclient.app.ui.common.LocalPlayerCoversScreen
@@ -84,6 +85,7 @@ fun MainScaffold(onOpenArtist: ((NavHostController, NowPlayingTrack) -> Unit)? =
     val sheetState = rememberPlayerSheetState()
     LaunchedEffect(Unit) { graph.playbackController.connect() }
     LikesEffects()
+    PlaybackFailureEffects()
     val palette = YPalette.of(LocalIsDarkTheme.current, rememberAccent(accentSource))
     CompositionLocalProvider(
         LocalAccentSource provides accentSource,
@@ -236,6 +238,23 @@ private fun LikesEffects() {
     LaunchedEffect(graph) {
         graph.offlineDownloads.failures.collect { detail ->
             Toast.makeText(context, context.getString(R.string.download_failed, detail), Toast.LENGTH_SHORT).show()
+        }
+    }
+}
+
+@Composable
+private fun PlaybackFailureEffects() {
+    val controller = LocalAppGraph.current.playbackController
+    val context = LocalContext.current
+    LaunchedEffect(controller, context) {
+        controller.failures.collect { failure ->
+            val message = when (failure) {
+                EPlaybackFailure.YANDEX_CONFIGURATION -> R.string.playback_yandex_configuration_missing
+                EPlaybackFailure.YANDEX_ACCESS -> R.string.playback_yandex_access_denied
+                EPlaybackFailure.NETWORK -> R.string.playback_network_unavailable
+                EPlaybackFailure.AUDIO -> R.string.playback_stream_unavailable
+            }
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
         }
     }
 }

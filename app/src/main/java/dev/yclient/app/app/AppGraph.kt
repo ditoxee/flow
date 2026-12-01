@@ -8,6 +8,7 @@ import androidx.datastore.preferences.preferencesDataStoreFile
 import dev.yclient.app.BuildConfig
 import dev.yclient.app.accent.AccentResolver
 import dev.yclient.app.core.domain.MusicCatalog
+import dev.yclient.app.core.domain.OfficialStreams
 import dev.yclient.app.core.usecases.TrackLikes
 import dev.yclient.app.data.auth.SessionManager
 import dev.yclient.app.data.catalog.CombinedCatalog
@@ -136,17 +137,16 @@ class AppGraph(context: Context) {
         ),
     )
 
-    init {
+    private val yandexConfigurationReady =
         appScope.launch(Dispatchers.IO) {
             try {
                 yandexConfiguration.restore()
             } catch (error: java.security.GeneralSecurityException) {
-                android.util.Log.w("Glow", "Параметры Яндекса требуют повторного импорта: ${error.javaClass.simpleName}")
+                android.util.Log.w("Glow", "Не удалось применить защищённые параметры Яндекса: ${error.javaClass.simpleName}")
             } catch (error: java.io.IOException) {
-                android.util.Log.w("Glow", "Не удалось прочитать параметры Яндекса: ${error.javaClass.simpleName}")
+                android.util.Log.w("Glow", "Не удалось прочитать или сохранить параметры Яндекса: ${error.javaClass.simpleName}")
             }
         }
-    }
 
     /** Вход по коду использует конфигурацию сборки или сохранённые параметры. */
     val deviceAuth get() = DeviceAuth(httpClient, yandexConfiguration.current.device)
@@ -167,9 +167,14 @@ class AppGraph(context: Context) {
 
     val streamSources = StreamSourceRegistry()
 
+    private val officialYandexStreams = OfficialStreamSource(yandexApi, TrackUrlSigner { yandexConfiguration.current.signSalt })
+
     private val streamResolver =
         StreamResolver(
-            official = OfficialStreamSource(yandexApi, TrackUrlSigner { yandexConfiguration.current.signSalt }),
+            official = OfficialStreams { trackId ->
+                yandexConfigurationReady.join()
+                officialYandexStreams.resolve(trackId)
+            },
             liberty = libertyDatabase,
             settings = { settings.value },
             sources = streamSources,

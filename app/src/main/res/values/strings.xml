@@ -145,4 +145,8 @@
     <string name="library_local_audio">Imported audio</string>
     <string name="cd_player_volume">Playback volume</string>
     <string name="cd_playback_position">Playback position</string>
+    <string name="playback_yandex_configuration_missing">Yandex Music playback needs the personal Glow build. Install it over this version.</string>
+    <string name="playback_yandex_access_denied">Yandex Music denied access to this track. Check your account in Settings.</string>
+    <string name="playback_network_unavailable">Couldn’t connect. Check your internet connection and tap Play to retry.</string>
+    <string name="playback_stream_unavailable">Couldn’t play this track. Tap Play to retry.</string>
 </resources>

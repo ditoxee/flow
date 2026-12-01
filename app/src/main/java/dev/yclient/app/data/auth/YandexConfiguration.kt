@@ -2,8 +2,10 @@ package dev.yclient.app.data.auth
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.yclient.app.data.yandex.DeviceAuthConfig
+import java.io.StringWriter
 import java.util.Properties
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,21 +17,42 @@ class YandexConfiguration(
     val signSalt: String,
     val lyricsKey: String,
 ) {
+    internal fun preferOver(previous: YandexConfiguration): YandexConfiguration =
+        YandexConfiguration(
+            device.takeIf { it.isComplete } ?: previous.device,
+            signSalt.ifBlank { previous.signSalt },
+            lyricsKey.ifBlank { previous.lyricsKey },
+        )
+
+    internal fun toProperties(): Properties = Properties().apply {
+        if (device.isComplete) {
+            setProperty(CLIENT_ID, device.clientId)
+            setProperty(CLIENT_SECRET, device.clientSecret)
+        }
+        if (signSalt.isNotBlank()) setProperty(SIGN_SALT, signSalt)
+        if (lyricsKey.isNotBlank()) setProperty(LYRICS_KEY, lyricsKey)
+    }
+
     companion object {
+        private const val CLIENT_ID = "yclient.yandexClientId"
+        private const val CLIENT_SECRET = "yclient.yandexClientSecret"
+        private const val SIGN_SALT = "yclient.yandexSignSalt"
+        private const val LYRICS_KEY = "yclient.yandexLyricsSignKey"
+
         /** Читает только поля, нужные для OAuth, потока и текстов. */
         fun parse(properties: Properties): YandexConfiguration =
             YandexConfiguration(
                 DeviceAuthConfig(
-                    properties.getProperty("yclient.yandexClientId").orEmpty().trim(),
-                    properties.getProperty("yclient.yandexClientSecret").orEmpty().trim(),
+                    properties.getProperty(CLIENT_ID).orEmpty().trim(),
+                    properties.getProperty(CLIENT_SECRET).orEmpty().trim(),
                 ),
-                properties.getProperty("yclient.yandexSignSalt").orEmpty().trim(),
-                properties.getProperty("yclient.yandexLyricsSignKey").orEmpty().trim(),
+                properties.getProperty(SIGN_SALT).orEmpty().trim(),
+                properties.getProperty(LYRICS_KEY).orEmpty().trim(),
             )
     }
 }
 
-/** Сохраняет совместимость с зашифрованной конфигурацией ранних версий. */
+/** Сохраняет параметры личной сборки между обновлениями Glow. */
 class YandexConfigurationStore(
     private val store: DataStore<Preferences>,
     private val defaults: YandexConfiguration,
@@ -40,16 +63,17 @@ class YandexConfigurationStore(
     val state = configuration.asStateFlow()
     val current: YandexConfiguration get() = configuration.value
 
-    /** Применяет ранее сохранённые параметры, если у сборки нет собственных. */
+    /** Объединяет параметры сборки с сохранёнными и шифрует новые значения. */
     suspend fun restore() {
-        val encrypted = store.data.first()[CONFIGURATION] ?: return
-        val properties = Properties().apply { cipher.decrypt(encrypted).reader().use(::load) }
-        val previous = YandexConfiguration.parse(properties)
-        configuration.value = YandexConfiguration(
-            device = defaults.device.takeIf { it.isComplete } ?: previous.device,
-            signSalt = defaults.signSalt.ifBlank { previous.signSalt },
-            lyricsKey = defaults.lyricsKey.ifBlank { previous.lyricsKey },
-        )
+        val previous = Properties()
+        store.data.first()[CONFIGURATION]?.let { cipher.decrypt(it).reader().use(previous::load) }
+        val resolved = defaults.preferOver(YandexConfiguration.parse(previous))
+        configuration.value = resolved
+
+        val fields = resolved.toProperties()
+        if (fields.isEmpty() || fields == previous) return
+        val encoded = cipher.encrypt(StringWriter().apply { fields.store(this, null) }.toString())
+        store.edit { it[CONFIGURATION] = encoded }
     }
 
     private companion object {

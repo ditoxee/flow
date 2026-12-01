@@ -1,7 +1,7 @@
 package dev.yclient.app.core.domain
 
 /** Источник официальной ссылки на поток трека. */
-interface OfficialStreams {
+fun interface OfficialStreams {
     /**
      * @throws java.io.IOException если ссылку получить не удалось.
      */

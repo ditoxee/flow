@@ -14,8 +14,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -32,6 +34,7 @@ class PlaybackController(
 ) {
     private val mutableState = MutableStateFlow(PlayerUiState())
     private val mutableQueue = MutableStateFlow<List<SPlaybackQueueEntry>>(emptyList())
+    private val mutableFailures = MutableSharedFlow<EPlaybackFailure>(extraBufferCapacity = 1)
     private val connectMutex = Mutex()
     private var controller: MediaController? = null
     private var progressJob: Job? = null
@@ -41,6 +44,13 @@ class PlaybackController(
 
     /** Снимок очереди в порядке, в котором её проигрывает MediaController. */
     val queue: StateFlow<List<SPlaybackQueueEntry>> = mutableQueue.asStateFlow()
+
+    /** Окончательные ошибки после автоматических попыток восстановления. */
+    val failures = mutableFailures.asSharedFlow()
+
+    internal fun reportFailure(failure: EPlaybackFailure) {
+        mutableFailures.tryEmit(failure)
+    }
 
     /** Подключается к сервису, если ещё не подключён. */
     fun connect() {
@@ -91,8 +101,15 @@ class PlaybackController(
         }
     }
 
-    /** Пауза или продолжение. */
-    fun togglePlayPause() = withController { if (isPlayRequested(it)) it.pause() else it.play() }
+    /** Пауза, продолжение или повторное открытие не запустившегося потока. */
+    fun togglePlayPause() = withController { player ->
+        if (isPlayRequested(player)) {
+            player.pause()
+        } else {
+            if (player.playbackState == Player.STATE_IDLE && player.currentMediaItem != null) player.prepare()
+            player.play()
+        }
+    }
 
     /** Меняет громкость текущей сессии без изменения системной громкости. */
     fun setVolume(volume: Float) {

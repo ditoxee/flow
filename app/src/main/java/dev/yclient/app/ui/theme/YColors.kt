@@ -39,12 +39,15 @@ object YColors {
     /** Закрашенное сердце лайка: красное в обеих темах, как привычно в музыкальных приложениях. */
     val Like: Color get() = YPalette.LIKE
 
-    /** Фон плавающей панели. */
-    val Glass: Color @Composable @ReadOnlyComposable get() = LocalYPalette.current.glass
+    /** Тонкий контур читается на приподнятой поверхности в обеих темах. */
+    val FloatingOutline: Color @Composable @ReadOnlyComposable get() = Ink.copy(alpha = FloatingOutlineAlpha)
 
     /** Обводка отделяет границу контрола от поверхности темы. */
     val Edge: Color @Composable @ReadOnlyComposable get() = LocalYPalette.current.edge
 
     /** Подложка выбранной вкладки или строки. */
     val Selected: Color @Composable @ReadOnlyComposable get() = LocalYPalette.current.selected
+
+    /** Контур отделяет плавающие элементы, не отвлекая от обложек. */
+    private const val FloatingOutlineAlpha = 0.10f
 }
