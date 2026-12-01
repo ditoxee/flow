@@ -4,6 +4,9 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+fun configurationString(value: String): String =
+    "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r") + "\""
+
 android {
     namespace = "dev.yclient.app"
     compileSdk = 37
@@ -12,8 +15,14 @@ android {
         applicationId = "dev.glow.music"
         minSdk = 26
         targetSdk = 36
-        versionCode = 203
-        versionName = "0.2.3"
+        versionCode = 204
+        versionName = "0.2.4"
+
+        // Параметры добавляются только при сборке для владельца OAuth-клиента.
+        for (name in listOf("YANDEX_CLIENT_ID", "YANDEX_CLIENT_SECRET", "YANDEX_SIGN_SALT", "YANDEX_LYRICS_SIGN_KEY")) {
+            val value = providers.environmentVariable("GLOW_$name").orNull.orEmpty().trim()
+            buildConfigField("String", name, configurationString(value))
+        }
 
     }
 

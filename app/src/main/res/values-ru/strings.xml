@@ -21,7 +21,8 @@
 
     <string name="login_title">Вход в Яндекс Музыку</string>
     <string name="login_device_button">Получить код</string>
-    <string name="login_device_not_configured">Импортируйте файл настроек Яндекс Музыки, чтобы получить код устройства.</string>
+    <string name="login_device_not_configured">В этой сборке вход в Яндекс Музыку недоступен.</string>
+    <string name="login_device_no_browser">Для подтверждения кода у Яндекса нужен браузер.</string>
     <string name="login_device_instructions">Откройте %1$s и введите код:</string>
     <string name="login_device_open">Открыть страницу</string>
     <string name="login_device_waiting">Ждём подтверждения…</string>
@@ -37,7 +38,7 @@
 
     <string name="home_title">Главная</string>
     <string name="hotlist_title">Чарт</string>
-    <string name="hotlist_placeholder">Чарты появятся в следующей версии.</string>
+    <string name="hotlist_empty">В чарте пока нет треков.</string>
 
     <string name="settings_title">Настройки</string>
     <string name="settings_liberty_title">Оригинальные версии треков</string>
@@ -144,4 +145,5 @@
     <string name="library_import_audio">Импорт аудио</string>
     <string name="library_local_audio">Импортированное аудио</string>
     <string name="cd_player_volume">Громкость воспроизведения</string>
+    <string name="cd_playback_position">Позиция воспроизведения</string>
 </resources>

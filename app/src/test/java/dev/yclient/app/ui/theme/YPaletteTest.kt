@@ -18,31 +18,31 @@ class YPaletteTest {
     }
 
     @Test
-    fun darkThemeUsesArtworkAccentForItsSurface() {
+    fun darkThemePreservesGraphiteSurfaceWithArtworkAccent() {
         val dark = YPalette.dark(coverAccent)
-        assertEquals(coverAccent, dark.surface)
-        assertEquals(YPalette.WHITE.copy(alpha = 0.10f), dark.placeholder)
-        assertEquals(YPalette.WHITE, dark.accent)
-        assertEquals(coverAccent, dark.onAccent)
+        assertEquals(Color(0xFF181A1F), dark.surface)
+        assertEquals(Color(0xFF23262D), dark.placeholder)
+        assertEquals(coverAccent, dark.accent)
+        assertEquals(YPalette.WHITE, dark.onAccent)
     }
 
     @Test
-    fun darkThemeDefaultsToInkSurfaceAndWhiteControls() {
+    fun darkThemeDefaultsToDesktopGraphiteAndSilver() {
         val dark = YPalette.of(isDark = true)
-        assertEquals(YPalette.INK, dark.surface)
-        assertEquals(YPalette.WHITE, dark.accent)
+        assertEquals(Color(0xFF181A1F), dark.surface)
+        assertEquals(Color(0xFFE4E7EC), dark.accent)
     }
 
     @Test
-    fun darkThemeUsesOriginalInkOpacities() {
+    fun darkThemeUsesDesktopTextColors() {
         val dark = YPalette.dark()
-        assertEquals(YPalette.WHITE, dark.ink)
-        assertEquals(YPalette.WHITE.copy(alpha = 0.72f), dark.inkSecondary)
-        assertEquals(YPalette.WHITE.copy(alpha = 0.45f), dark.inkTertiary)
+        assertEquals(Color(0xFFF0F1F4), dark.ink)
+        assertEquals(Color(0xFFB2B5C0), dark.inkSecondary)
+        assertEquals(Color(0xFF9599A6), dark.inkTertiary)
     }
 
     @Test
-    fun darkGlassIsTranslucentAndFollowsTheSurface() {
+    fun floatingNavigationKeepsItsGlassTint() {
         val dark = YPalette.dark(coverAccent)
         val expected = lerp(coverAccent, YPalette.WHITE, 0.08f).copy(alpha = YPalette.GLASS_ALPHA)
         assertEquals(expected, dark.glass)

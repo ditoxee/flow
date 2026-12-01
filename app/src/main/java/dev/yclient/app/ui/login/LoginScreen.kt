@@ -1,7 +1,10 @@
 package dev.yclient.app.ui.login
 
 import android.content.Intent
+import android.content.Context
+import android.content.ActivityNotFoundException
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -40,11 +43,20 @@ import dev.yclient.app.ui.theme.YType
 @Composable
 fun LoginScreen(onBack: () -> Unit) {
     val graph = LocalAppGraph.current
+    val context = LocalContext.current
     val viewModel = viewModel { LoginViewModel(graph.session) { graph.deviceAuth } }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val session by graph.session.state.collectAsStateWithLifecycle()
     val configuration by graph.yandexConfiguration.state.collectAsStateWithLifecycle()
+    val isConfigured = configuration.device.isComplete
+    val code = state.deviceCode
     LaunchedEffect(session) { if (session is SessionState.SignedIn) onBack() }
+    LaunchedEffect(isConfigured, session) {
+        if (isConfigured && session == SessionState.SignedOut) viewModel.startOnEntry()
+    }
+    LaunchedEffect(code) {
+        if (code != null && viewModel.shouldOpenBrowser(code)) openDevicePage(context, code)
+    }
     DisposableEffect(viewModel) {
         onDispose { viewModel.cancelDeviceLogin() }
     }
@@ -62,7 +74,7 @@ fun LoginScreen(onBack: () -> Unit) {
             PlainIconButton(R.drawable.ic_chevron_left, stringResource(R.string.cd_back), onBack)
             Text(stringResource(R.string.login_title), style = YType.ScreenTitle)
         }
-        DeviceLoginSection(state, configuration.device.isComplete, viewModel)
+        DeviceLoginSection(state, isConfigured, viewModel)
         state.error?.let { Text(stringResource(R.string.login_error_failed, it), style = YType.Meta) }
     }
 }
@@ -73,10 +85,7 @@ private fun DeviceLoginSection(state: LoginUiState, isConfigured: Boolean, viewM
     when {
         code != null -> DeviceCodeInfo(code, onCancel = viewModel::cancelDeviceLogin)
         state.isBusy -> CircularProgressIndicator(color = YColors.Ink)
-        !isConfigured -> {
-            Text(stringResource(R.string.login_device_not_configured), style = YType.Meta)
-            YandexConfigurationAction()
-        }
+        !isConfigured -> Text(stringResource(R.string.login_device_not_configured), style = YType.Meta)
         else ->
             FilledPillButton(
                 stringResource(R.string.login_device_button),
@@ -92,17 +101,20 @@ private fun DeviceCodeInfo(code: DeviceCode, onCancel: () -> Unit) {
     val context = LocalContext.current
     Text(stringResource(R.string.login_device_instructions, code.verificationUrl), style = YType.Body)
     SelectionContainer { Text(code.userCode, style = YType.AlbumTitle) }
-    TextButton(
-        onClick = {
-            // Chooser не бросает ActivityNotFoundException, если браузера нет: система сама покажет «нет приложений».
-            val view = Intent(Intent.ACTION_VIEW, Uri.parse(code.verificationUrl))
-            context.startActivity(Intent.createChooser(view, null))
-        },
-    ) {
+    TextButton(onClick = { openDevicePage(context, code) }) {
         Text(stringResource(R.string.login_device_open), style = YType.Button, color = YColors.Ink)
     }
     Text(stringResource(R.string.login_device_waiting), style = YType.Meta)
     TextButton(onClick = onCancel) {
         Text(stringResource(R.string.login_device_cancel), style = YType.Button, color = YColors.Ink)
+    }
+}
+
+private fun openDevicePage(context: Context, code: DeviceCode) {
+    val browser = Intent(Intent.ACTION_VIEW, Uri.parse(code.verificationUrl))
+    try {
+        context.startActivity(browser)
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, R.string.login_device_no_browser, Toast.LENGTH_LONG).show()
     }
 }

@@ -29,7 +29,6 @@ import dev.yclient.app.data.auth.SessionState
 import dev.yclient.app.ui.common.LocalBottomInset
 import dev.yclient.app.ui.common.ScreenTitle
 import dev.yclient.app.ui.components.PlainIconButton
-import dev.yclient.app.ui.login.YandexConfigurationAction
 import dev.yclient.app.ui.theme.YColors
 import dev.yclient.app.ui.theme.YDimens
 import dev.yclient.app.ui.theme.YType
@@ -83,7 +82,6 @@ private fun YandexAccountSettings(onOpenAccount: () -> Unit) {
     val session by graph.session.state.collectAsStateWithLifecycle()
     if (session is SessionState.SignedIn) {
         SettingAction(R.string.settings_logout) { scope.launch { graph.session.signOut() } }
-        Column(Modifier.padding(horizontal = YDimens.ScreenPadding)) { YandexConfigurationAction() }
     } else {
         SettingAction(R.string.yandex_account_connect, onOpenAccount)
     }

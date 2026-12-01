@@ -9,6 +9,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import dev.yclient.app.data.settings.ThemeMode
@@ -44,8 +45,12 @@ private fun colorScheme(palette: YPalette, isDark: Boolean) =
             surface = palette.surface,
             onSurface = palette.ink,
             surfaceVariant = palette.placeholder,
+            surfaceContainer = palette.placeholder,
+            surfaceContainerHigh = palette.placeholder,
+            surfaceContainerHighest = palette.selected,
+            surfaceTint = Color.Transparent,
             onSurfaceVariant = palette.inkSecondary,
-            outline = palette.inkTertiary,
+            outline = palette.edge,
         )
     } else {
         lightColorScheme(

@@ -24,6 +24,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,6 +67,9 @@ import dev.yclient.app.util.TimeFormat
 /** Масштаб названия в мини-плеере относительно полного экрана: 15 sp против 23 sp. */
 private const val MINI_TITLE_SCALE = 15f / 23f
 
+/** Визуальный круг компактнее области нажатия. */
+private val PlaySurfaceSize = 60.dp
+
 /** Волна по треку доступна только для идентификаторов Яндекс Музыки. */
 private val YandexTrackId = Regex("^[0-9]+(?::[0-9]+)?$")
 
@@ -90,6 +94,7 @@ fun NowPlayingScreen(
     val likes by graph.trackLikes.state.collectAsStateWithLifecycle()
     val lyrics by graph.currentLyrics.state.collectAsStateWithLifecycle()
     val track = player.current
+    val isExpanded by remember(progress) { derivedStateOf { progress() >= SheetSettle.EXPANDED } }
     Column(modifier = modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         val hasLyrics = track != null && (lyrics as? LyricsState.Ready)?.trackId == track.id
         val directLyrics = actions.onOpenLyrics.takeIf { hasLyrics }
@@ -119,7 +124,7 @@ fun NowPlayingScreen(
         )
         // Перемотка и кнопки прижаты к низу экрана, обложка и название остаются сверху.
         Spacer(Modifier.weight(1f))
-        ProgressBlock(track, graph.playbackController)
+        ProgressBlock(track, graph.playbackController, isExpanded)
         Spacer(Modifier.height(YDimens.Grid * 3))
         Controls(player, graph.playbackController)
         Spacer(Modifier.height(YDimens.NowPlayingBottomGap))
@@ -214,9 +219,8 @@ private fun TitleRow(info: TitleInfo, actions: TitleActions, modifier: Modifier)
         modifier = modifier.fillMaxWidth().padding(horizontal = YDimens.Grid * 2),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LikeButton(isLiked = info.isLiked, onClick = actions.onLike)
         val hasAlbum = track.albumId.isNotBlank()
-        Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(modifier = Modifier.weight(1f)) {
             Text(
                 track.title, style = YType.TrackTitleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = if (hasAlbum) Modifier.clickable(onClick = actions.onOpenAlbum) else Modifier,
@@ -234,23 +238,22 @@ private fun TitleRow(info: TitleInfo, actions: TitleActions, modifier: Modifier)
                 )
             }
         }
+        LikeButton(isLiked = info.isLiked, onClick = actions.onLike)
         if (hasAlbum) {
             PlainIconButton(R.drawable.ic_album, stringResource(R.string.cd_open_album), actions.onOpenAlbum, tint = YColors.InkTertiary)
-        } else {
-            Spacer(Modifier.size(YDimens.IconButton))
         }
     }
 }
 
 @Composable
-private fun ProgressBlock(track: NowPlayingTrack, controller: PlaybackController) {
+private fun ProgressBlock(track: NowPlayingTrack, controller: PlaybackController, isExpanded: Boolean) {
     val player by controller.state.collectAsStateWithLifecycle()
     val duration = player.durationMs.takeIf { it > 0L } ?: track.durationMs
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = YDimens.ScreenPadding)) {
         WaveformSlider(
-            seed = track.id,
             positionMs = player.positionMs,
             durationMs = duration,
+            isPlaying = player.isPlaying && isExpanded,
             onSeek = controller::seekTo,
         )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -309,9 +312,11 @@ private fun PlayPauseButton(isPlaying: Boolean, onClick: () -> Unit) {
     val icon = if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play
     val description = stringResource(if (isPlaying) R.string.cd_pause else R.string.cd_play)
     Box(
-        modifier = Modifier.size(YDimens.PlayButton).clickable(onClick = onClick).clip(CircleShape).background(LocalAccentColor.current),
+        modifier = Modifier.size(YDimens.PlayButton).clip(CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(painterResource(icon), contentDescription = description, tint = YColors.OnAccent, modifier = Modifier.size(YDimens.PlayIcon))
+        Box(Modifier.size(PlaySurfaceSize).background(LocalAccentColor.current, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), contentDescription = description, tint = YColors.OnAccent, modifier = Modifier.size(YDimens.PlayIcon))
+        }
     }
 }

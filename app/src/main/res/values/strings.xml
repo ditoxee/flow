@@ -21,7 +21,8 @@
 
     <string name="login_title">Sign in to Yandex Music</string>
     <string name="login_device_button">Get a code</string>
-    <string name="login_device_not_configured">Import your Yandex Music configuration to get a device code.</string>
+    <string name="login_device_not_configured">Yandex Music sign-in is unavailable in this build.</string>
+    <string name="login_device_no_browser">Install a browser to confirm the code on Yandex.</string>
     <string name="login_device_instructions">Open %1$s and enter the code:</string>
     <string name="login_device_open">Open the page</string>
     <string name="login_device_waiting">Waiting for confirmation…</string>
@@ -50,7 +51,7 @@
     <string name="home_recommendations">From your likes</string>
     <string name="home_recommendations_empty">Like a few tracks and albums will show up here</string>
     <string name="hotlist_title">Hotlist</string>
-    <string name="hotlist_placeholder">Charts are coming in the next version.</string>
+    <string name="hotlist_empty">No tracks in the chart yet.</string>
 
     <string name="settings_title">Settings</string>
     <string name="settings_liberty_title">Original track versions</string>
@@ -143,4 +144,5 @@
     <string name="library_import_audio">Import audio</string>
     <string name="library_local_audio">Imported audio</string>
     <string name="cd_player_volume">Playback volume</string>
+    <string name="cd_playback_position">Playback position</string>
 </resources>

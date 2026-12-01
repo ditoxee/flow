@@ -1,8 +1,5 @@
 package dev.yclient.app.ui.home
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableFloatState
@@ -11,33 +8,29 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.MotionDurationScale
 import kotlin.coroutines.coroutineContext
-import kotlinx.coroutines.launch
 
 /** Наносекунд в секунде. */
 private const val NANOS_PER_SECOND = 1_000_000_000f
 
-/** За сколько волна разгоняется при старте и плавно замирает на паузе. */
-private const val EASE_MS = 1_200
+/** Ограничения шага и накопленной фазы совпадают с циклом настольного Glow. */
+private const val MAX_FRAME_STEP = 0.10f
+private const val PHASE_PERIOD = 4_096f
 
-/**
- * Время анимации волны. Скорость хода разгоняется до 1, пока [running], и плавно падает до 0 на паузе —
- * картинка не замирает рывком. Кадры идут, только пока скорость больше нуля: на паузе батарея не тратится.
- */
+/** Двигает поле во время воспроизведения при включённой системной анимации. */
 @Composable
 fun rememberWaveClock(running: Boolean): MutableFloatState {
-    val seconds = remember { mutableFloatStateOf(WaveLayers.FROZEN_TIME_SEC) }
-    val speed = remember { Animatable(if (running) 1f else 0f) }
+    val phase = remember { mutableFloatStateOf(0f) }
     LaunchedEffect(running) {
-        val animationScale = coroutineContext[MotionDurationScale]
-        if (animationScale?.scaleFactor == 0f) return@LaunchedEffect
-        launch { speed.animateTo(if (running) 1f else 0f, tween(EASE_MS, easing = FastOutSlowInEasing)) }
+        val scale = coroutineContext[MotionDurationScale]
+        if (!running || scale?.scaleFactor == 0f) return@LaunchedEffect
         var last = withFrameNanos { it }
-        while ((running || speed.value > 0f) && animationScale?.scaleFactor != 0f) {
+        while (scale?.scaleFactor != 0f) {
             withFrameNanos { now ->
-                seconds.floatValue += (now - last) / NANOS_PER_SECOND * speed.value
+                val step = ((now - last) / NANOS_PER_SECOND).coerceIn(0f, MAX_FRAME_STEP)
+                phase.floatValue = (phase.floatValue + step) % PHASE_PERIOD
                 last = now
             }
         }
     }
-    return seconds
+    return phase
 }

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.yclient.app.data.auth.SessionManager
 import dev.yclient.app.data.yandex.DeviceAuth
+import dev.yclient.app.data.yandex.DeviceCode
 import java.io.IOException
 import java.security.GeneralSecurityException
 import kotlinx.coroutines.Job
@@ -21,9 +22,25 @@ class LoginViewModel(
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(LoginUiState())
     private var deviceJob: Job? = null
+    private var hasStartedOnEntry = false
+    private var openedCode: String? = null
 
     /** Состояние экрана. */
     val state: StateFlow<LoginUiState> = mutableState.asStateFlow()
+
+    /** Продолжает действие входа, с которого был открыт экран. */
+    fun startOnEntry() {
+        if (hasStartedOnEntry || !createDeviceAuth().isConfigured) return
+        hasStartedOnEntry = true
+        startDeviceLogin()
+    }
+
+    /** Запускает браузер один раз для каждого кода. */
+    fun shouldOpenBrowser(code: DeviceCode): Boolean {
+        if (openedCode == code.deviceCode) return false
+        openedCode = code.deviceCode
+        return true
+    }
 
     /** Запрашивает код, показывает его и ждёт подтверждения, затем входит. */
     fun startDeviceLogin() {

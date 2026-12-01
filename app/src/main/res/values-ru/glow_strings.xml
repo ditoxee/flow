@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="yandex_config_import">Импортировать настройки Яндекс Музыки</string>
-    <string name="yandex_config_ready">Настройки Яндекс Музыки сохранены</string>
-    <string name="yandex_config_error">Не удалось импортировать настройки Яндекс Музыки</string>
     <string name="yandex_account_connect">Войти по коду</string>
     <string name="artist_section">Исполнители</string>
     <string name="artist_popular">Популярные треки</string>

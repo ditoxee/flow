@@ -2,6 +2,7 @@ package dev.yclient.app.ui.components
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import dev.yclient.app.R
 import dev.yclient.app.playback.engine.NowPlayingTrack
 import dev.yclient.app.ui.theme.LocalAccentColor
@@ -33,9 +35,6 @@ import dev.yclient.app.ui.theme.YDimens
 import dev.yclient.app.ui.theme.YMotion
 import dev.yclient.app.ui.theme.YShape
 import dev.yclient.app.ui.theme.YType
-
-/** Прозрачность дорожки прогресса под сыгранной частью. */
-private const val TRACK_ALPHA = 0.12f
 
 /**
  * Содержимое карточки мини-плеера. Фон, скругления и обложку рисует контейнер плеера:
@@ -53,16 +52,18 @@ fun MiniPlayer(
     modifier: Modifier = Modifier,
 ) {
     val accent = LocalAccentColor.current
+    val edge = YColors.Edge
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
                 .height(YDimens.MiniPlayerHeight)
                 .padding(horizontal = YDimens.BarMargin)
+                .border(1.dp, edge, YShape.Panel)
                 .drawBehind {
                     val height = YDimens.MiniProgressHeight.toPx()
                     val top = size.height - height
-                    drawRect(accent.copy(alpha = TRACK_ALPHA), topLeft = Offset(0f, top), size = Size(size.width, height))
+                    drawRect(edge, topLeft = Offset(0f, top), size = Size(size.width, height))
                     drawRect(accent, topLeft = Offset(0f, top), size = Size(size.width * progress().coerceIn(0f, 1f), height))
                 }.padding(start = YDimens.MiniPlayerPadding, end = YDimens.Grid),
         verticalAlignment = Alignment.CenterVertically,

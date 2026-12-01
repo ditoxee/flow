@@ -28,9 +28,9 @@ class SettingsStoreTest {
     }
 
     @Test
-    fun themeDefaultsToSystem() =
+    fun themeDefaultsToDesktopDark() =
         runBlocking {
-            assertEquals(ThemeMode.SYSTEM, store().settings.first().themeMode)
+            assertEquals(ThemeMode.DARK, store().settings.first().themeMode)
         }
 
     @Test

@@ -37,7 +37,11 @@ fun AppNavHost(navController: NavHostController) {
         popExitTransition = NavTransitions.popExit,
     ) {
         composable(AppRoute.HOME) {
-            HomeScreen(onOpenSettings = { navController.navigate(AppRoute.SETTINGS) }, onOpenAlbum = openAlbum)
+            HomeScreen(
+                onOpenSettings = { navController.navigate(AppRoute.SETTINGS) },
+                onOpenAlbum = openAlbum,
+                onOpenAccount = { navController.navigate(AppRoute.ACCOUNT) },
+            )
         }
         composable(AppRoute.SEARCH) {
             SearchScreen(
@@ -89,7 +93,7 @@ fun AppNavHost(navController: NavHostController) {
                 onOpenAlbum = openAlbum,
             )
         }
-        composable(AppRoute.HOTLIST) { HotlistScreen() }
+        composable(AppRoute.HOTLIST) { HotlistScreen(onOpenAlbum = openAlbum) }
         composable(AppRoute.SETTINGS) {
             SettingsScreen(
                 onBack = { navController.popBackStack() },

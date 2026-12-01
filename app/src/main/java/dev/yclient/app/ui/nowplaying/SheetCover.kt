@@ -6,20 +6,26 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import coil3.compose.AsyncImage
 import dev.yclient.app.R
 import dev.yclient.app.ui.theme.YColors
 import dev.yclient.app.ui.theme.YDimens
 import dev.yclient.app.ui.theme.YMotion
-import dev.yclient.app.ui.theme.softShadow
+
+/** Радиус большой обложки соответствует плоской карточке Glow. */
+private val ExpandedCoverRadius = 12.dp
 
 /**
  * Обложка, общая для мини-плеера и полного экрана: вёрстка одна (размер полного экрана),
@@ -33,16 +39,11 @@ fun SheetCover(coverUrl: String?, layout: SheetLayout, progress: () -> Float, sw
             modifier =
                 Modifier
                     .matchParentSize()
-                    .graphicsLayer { alpha = progress() }
-                    .softShadow(YDimens.CoverRadius),
-        )
-        Box(
-            modifier =
-                Modifier
-                    .matchParentSize()
                     .graphicsLayer { clipCover(layout, progress()) }
                     .background(YColors.Placeholder),
+            contentAlignment = Alignment.Center,
         ) {
+            Icon(painterResource(R.drawable.ic_album), contentDescription = null, tint = YColors.InkTertiary, modifier = Modifier.size(YDimens.Icon))
             Crossfade(targetState = coverUrl, animationSpec = YMotion.standard(), label = "cover") { url ->
                 AsyncImage(
                     model = url,
@@ -68,9 +69,9 @@ private fun GraphicsLayerScope.placeCover(layout: SheetLayout, progress: Float, 
     translationY = lerp(SheetLayout.MiniCoverTop.toPx(), layout.coverTop.toPx(), progress)
 }
 
-// Слой масштабируется целиком, поэтому радиус задаём до масштаба: на экране он плавно идёт от 10 до 18 dp.
+// Слой масштабируется целиком, поэтому радиус задаём до масштаба.
 private fun GraphicsLayerScope.clipCover(layout: SheetLayout, progress: Float) {
-    val visibleRadius = lerp(YDimens.MiniCoverRadius.toPx(), YDimens.CoverRadius.toPx(), progress)
+    val visibleRadius = lerp(YDimens.MiniCoverRadius.toPx(), ExpandedCoverRadius.toPx(), progress)
     shape = RoundedCornerShape(visibleRadius / coverScale(layout, progress))
     clip = true
 }

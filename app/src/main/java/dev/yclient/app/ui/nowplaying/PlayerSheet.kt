@@ -74,7 +74,7 @@ fun PlayerSheet(state: PlayerSheetState, collapsedBottom: Dp, actions: SPlayerAc
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .sheetSurface(state, geometry, SheetColors(YColors.Glass, YColors.Surface))
+                    .sheetSurface(state, geometry, SheetColors(YColors.SurfaceElevated, YColors.Surface))
                     .draggable(
                         state = state.draggableState,
                         orientation = Orientation.Vertical,
@@ -185,7 +185,7 @@ private data class SheetGeometry(
     }
 }
 
-/** Цвета фона: «стекло» карточки в свёрнутом виде, фон экрана в развёрнутом. */
+/** В свёрнутом виде видна подложка контрола, в развёрнутом — поверхность экрана. */
 private data class SheetColors(val collapsed: Color, val expanded: Color)
 
 private fun Modifier.sheetSurface(state: PlayerSheetState, geometry: SheetGeometry, colors: SheetColors): Modifier =

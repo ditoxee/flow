@@ -14,12 +14,15 @@ import dev.yclient.app.data.catalog.CombinedCatalog
 import dev.yclient.app.data.auth.TokenCipher
 import dev.yclient.app.data.auth.TokenStore
 import dev.yclient.app.data.auth.YandexConfigurationStore
+import dev.yclient.app.data.auth.YandexConfiguration
 import dev.yclient.app.data.liberty.LibertyDatabase
 import dev.yclient.app.data.liberty.LibertyHostPolicy
 import dev.yclient.app.data.settings.AppSettings
 import dev.yclient.app.data.settings.SettingsStore
 import dev.yclient.app.data.update.AndroidReleases
 import dev.yclient.app.data.yandex.DeviceAuth
+import dev.yclient.app.data.yandex.DeviceAuthConfig
+import dev.yclient.app.data.yandex.CYandexChart
 import dev.yclient.app.data.yandex.OfficialStreamSource
 import dev.yclient.app.data.yandex.TrackUrlSigner
 import dev.yclient.app.data.yandex.YandexApi
@@ -97,6 +100,7 @@ class AppGraph(context: Context) {
     val session = SessionManager(TokenStore(dataStore(TOKEN_STORE), TokenCipher()), accountLoader = { catalog.accountStatus() })
 
     private val yandexApi = YandexApi(httpClient, session::currentToken)
+    val yandexChart = CYandexChart(yandexApi)
     val yandexArtists = YandexArtistCatalog(yandexApi)
 
     private val youTubeInnerTube = YouTubeHttpClientFactory.createInnerTube(httpClient)
@@ -123,7 +127,14 @@ class AppGraph(context: Context) {
     val libraryCollections = CLibraryCollections(File(appContext.filesDir, "LibraryCollections.json"))
     val yandexPlaylists = CYandexPlaylists(yandexApi, session::currentUid, catalog::tracks)
 
-    val yandexConfiguration = YandexConfigurationStore(dataStore("yandex_configuration"))
+    val yandexConfiguration = YandexConfigurationStore(
+        dataStore("yandex_configuration"),
+        YandexConfiguration(
+            DeviceAuthConfig(BuildConfig.YANDEX_CLIENT_ID, BuildConfig.YANDEX_CLIENT_SECRET),
+            BuildConfig.YANDEX_SIGN_SALT,
+            BuildConfig.YANDEX_LYRICS_SIGN_KEY,
+        ),
+    )
 
     init {
         appScope.launch(Dispatchers.IO) {
@@ -137,7 +148,7 @@ class AppGraph(context: Context) {
         }
     }
 
-    /** Вход по коду использует конфигурацию, импортированную на устройстве. */
+    /** Вход по коду использует конфигурацию сборки или сохранённые параметры. */
     val deviceAuth get() = DeviceAuth(httpClient, yandexConfiguration.current.device)
 
     val libertyDatabase =
